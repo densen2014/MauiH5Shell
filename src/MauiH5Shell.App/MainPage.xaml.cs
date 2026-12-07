@@ -176,6 +176,9 @@ public partial class MainPage : ContentPage
     private void OnStopSpeechClicked(object? sender, EventArgs e)
     {
         speechCancellation?.Cancel();
+#if WINDOWS
+        bridgeSpeechCancellation?.Cancel();
+#endif
     }
 
     private async void OnReminderClicked(object? sender, EventArgs e)
@@ -243,6 +246,9 @@ public partial class MainPage : ContentPage
     protected override void OnDisappearing()
     {
         speechCancellation?.Cancel();
+#if WINDOWS
+        bridgeSpeechCancellation?.Cancel();
+#endif
         base.OnDisappearing();
     }
 

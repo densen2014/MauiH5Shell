@@ -1,4 +1,5 @@
 using MauiH5Shell.Core.Bridge;
+using MauiH5Shell.Core.Speech;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using System.Text.Json;
@@ -10,6 +11,11 @@ public partial class MainPage
     private WebView2? bridgeView;
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
+    private readonly BridgeChallengeStore bridgeChallenges = new();
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts" };
+    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "bridgeack" };
+    private long bridgeGeneration;
+    private CancellationTokenSource? bridgeSpeechCancellation;
 
     private void InitializeWindowsBridge()
     {
@@ -65,6 +71,7 @@ public partial class MainPage
 
     private void DetachBridgeCore()
     {
+        InvalidateBridgeRequests();
         bridgeNavigation.Reset();
         if (bridgeCore is null)
         {
@@ -79,7 +86,15 @@ public partial class MainPage
 
     private void OnBridgeNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
+        InvalidateBridgeRequests();
         bridgeNavigation.Start(args.NavigationId);
+    }
+
+    private void InvalidateBridgeRequests()
+    {
+        bridgeGeneration++;
+        bridgeChallenges.Clear();
+        bridgeSpeechCancellation?.Cancel();
     }
 
     private void OnBridgeNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
@@ -111,12 +126,128 @@ public partial class MainPage
             return;
         }
 
-        if (!NativeProtocol.TryParse(value, NativeDeviceBridge.SupportedProtocols, out var request, out var error))
+        if (!NativeProtocol.TryParse(value, WindowsProtocols, out var request, out var error))
         {
             ShowStatus(Text("原生请求无效：", "Solicitud nativa no válida: ", "Invalid native request: ") + error);
             return;
         }
 
-        sender.PostWebMessageAsJson(NativeDeviceBridge.Handle(request!).ToJson());
+        if (request!.Protocol == "tts")
+        {
+            StartSpeechChallenge(sender, request);
+            return;
+        }
+        if (request.Protocol == "bridgeack")
+        {
+            var original = bridgeChallenges.Consume(request.Payload, request.RequestId, bridgeGeneration, DateTimeOffset.UtcNow);
+            if (original is not null)
+            {
+                _ = SpeakFromBridgeAsync(sender, original, bridgeGeneration);
+            }
+            return;
+        }
+
+        sender.PostWebMessageAsJson(NativeDeviceBridge.Handle(request, WindowsFeatures).ToJson());
+    }
+
+    private void StartSpeechChallenge(CoreWebView2 sender, NativeRequest request)
+    {
+        if (!request.Parameters.TryGetValue("session", out var session) || !Guid.TryParseExact(session, "N", out _) ||
+            !SpeechText.IsValid(request.Payload) ||
+            request.Parameters.Keys.Any(key => !key.Equals("requestId", StringComparison.OrdinalIgnoreCase) &&
+                !key.Equals("session", StringComparison.OrdinalIgnoreCase) &&
+                !key.Equals("voice", StringComparison.OrdinalIgnoreCase)) ||
+            (request.Parameters.TryGetValue("voice", out var voice) && voice.Length > 64))
+        {
+            SendSpeechResult(sender, request, false, "Invalid speech request.");
+            return;
+        }
+        try
+        {
+            var challenge = bridgeChallenges.Create(request, bridgeGeneration, DateTimeOffset.UtcNow);
+            sender.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "bridge-challenge",
+                protocol = request.Protocol,
+                requestId = request.RequestId,
+                session,
+                challenge
+            }));
+        }
+        catch (InvalidOperationException exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            SendSpeechResult(sender, request, false, "Too many pending native requests.");
+        }
+    }
+
+    private async Task SpeakFromBridgeAsync(CoreWebView2 sender, NativeRequest request, long generation)
+    {
+        if (!SpeakButton.IsEnabled || speechCancellation is not null || bridgeSpeechCancellation is not null)
+        {
+            SendSpeechResult(sender, request, false, "Speech is busy.");
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        bridgeSpeechCancellation = cancellation;
+        SpeakButton.IsEnabled = false;
+        StopSpeechButton.IsEnabled = true;
+        var succeeded = false;
+        var error = "Speech failed.";
+        try
+        {
+            request.Parameters.TryGetValue("voice", out var voice);
+            var options = new SpeechOptions();
+            if (!string.IsNullOrWhiteSpace(voice))
+            {
+                var locales = await TextToSpeech.Default.GetLocalesAsync();
+                cancellation.Token.ThrowIfCancellationRequested();
+                options.Locale = locales.FirstOrDefault(locale =>
+                    locale.Language.StartsWith(voice, StringComparison.OrdinalIgnoreCase));
+                if (options.Locale is null)
+                {
+                    error = "Requested voice is unavailable.";
+                    throw new InvalidOperationException(error);
+                }
+            }
+            await TextToSpeech.Default.SpeakAsync(request.Payload, options, cancellation.Token);
+            succeeded = true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            error = "Speech cancelled.";
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+        }
+        finally
+        {
+            bridgeSpeechCancellation = null;
+            SpeakButton.IsEnabled = true;
+            StopSpeechButton.IsEnabled = false;
+        }
+
+        if (bridgeGeneration == generation && ReferenceEquals(sender, bridgeCore) &&
+            bridgeNavigation.CanReceive(sender.Source, sender.Source, homeUrl))
+        {
+            SendSpeechResult(sender, request, succeeded, succeeded ? null : error);
+        }
+    }
+
+    private static void SendSpeechResult(CoreWebView2 sender, NativeRequest request, bool ok, string? error)
+    {
+        request.Parameters.TryGetValue("session", out var session);
+        request.Parameters.TryGetValue("voice", out var voice);
+        sender.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            protocol = request.Protocol,
+            requestId = request.RequestId,
+            ok,
+            data = ok ? new { text = request.Payload, voice } : null,
+            error,
+            session
+        }));
     }
 }

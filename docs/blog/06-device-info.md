@@ -49,7 +49,7 @@ Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并�
 
 ## 3. 注册两项真实能力
 
-白名单现在只有 `getapis` 与 `deviceinfo`。前者返回当前注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本：
+本篇先介绍 `getapis` 与 `deviceinfo`。前者返回当前平台实际注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本；第八篇为 Windows 额外添加 `tts`：
 
 ```csharp
 new
@@ -87,6 +87,6 @@ window.chrome.webview.postMessage(
 
 核心测试覆盖不同端口、假冒域名、非 HTTPS 地址和凭据。部署时还需用同源页面、跨域页面、iframe、重定向及导航重叠实际验证。可信站点仍可能存在 XSS，敏感操作不能仅靠同源检查；扫码、通知和打印还需要适当授权、参数校验及用户确认。
 
-本章实现各平台的低敏感设备信息通道；后续设备能力仍要逐项实现。
+本章实现各平台的低敏感设备信息通道；后续设备能力需逐项实现并按平台报告。
 
 [返回系列总序](00-foreword.md)

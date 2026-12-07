@@ -25,6 +25,15 @@ public class NativeProtocolTests
     }
 
     [Theory]
+    [InlineData("tts://%2Fhello%2F?requestId=1", "/hello/")]
+    [InlineData("tts:///hello/?requestId=1", "hello")]
+    public void PreservesEncodedSlashesInPayload(string input, string expected)
+    {
+        Assert.True(NativeProtocol.TryParse(input, Allowed, out var request, out var error), error);
+        Assert.Equal(expected, request!.Payload);
+    }
+
+    [Theory]
     [InlineData("deviceinfo://?requestId=1&REQUESTID=2")]
     [InlineData("deviceinfo://")]
     [InlineData("deviceinfo://?requestId=")]

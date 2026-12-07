@@ -67,7 +67,7 @@ public static class NativeProtocol
         request = new NativeRequest(
             protocol,
             requestId,
-            Uri.UnescapeDataString(encodedPayload).Trim('/'),
+            Uri.UnescapeDataString(encodedPayload.Trim('/')),
             parameters);
         return true;
     }

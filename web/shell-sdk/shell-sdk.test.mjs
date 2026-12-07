@@ -129,12 +129,52 @@ test("encodes parameters and rejects conflicting or duplicate request IDs", asyn
   const channel = new FakeChannel();
   const client = new ShellClient({ channel, createId: () => "same" });
   const pending = client.call("tts", { payload: "Hello world", parameters: { voice: "zh-CN" } });
-  assert.equal(channel.messages[0], "tts://Hello%20world?voice=zh-CN&requestId=same");
+  const parsed = new URL(channel.messages[0]);
+  assert.equal(parsed.searchParams.get("voice"), "zh-CN");
+  assert.equal(parsed.searchParams.get("requestId"), "same");
+  assert.match(parsed.searchParams.get("session"), /^[a-f0-9]{32}$/);
   await assert.rejects(client.call("tts"), { code: "invalid_request" });
   await assert.rejects(client.call("tts", { parameters: { RequestID: "bad" } }), { code: "invalid_request" });
   await assert.rejects(client.call("tts", { parameters: { voice: "x", VOICE: "y" } }), { code: "invalid_request" });
-  channel.respond({ protocol: "tts", requestId: "same", ok: true, data: {}, error: null });
+  channel.respond({ protocol: "tts", requestId: "same", ok: true, data: {}, error: null, session: parsed.searchParams.get("session") });
   await pending;
+  client.dispose();
+});
+
+test("authorizes a challenge only for the matching live speech session", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "id" });
+  const pending = client.call("tts", { payload: "hello" });
+  const session = new URL(channel.messages[0]).searchParams.get("session");
+  const challenge = "A".repeat(64);
+  channel.respond({ type: "bridge-challenge", protocol: "tts", requestId: "id", session: "old", challenge });
+  assert.equal(channel.messages.length, 1);
+  channel.respond({ type: "bridge-challenge", protocol: "tts", requestId: "id", session, challenge });
+  channel.respond({ type: "bridge-challenge", protocol: "tts", requestId: "id", session, challenge });
+  assert.equal(channel.messages.length, 2);
+  assert.equal(channel.messages[1], `bridgeack://${challenge}?requestId=id`);
+  channel.respond({ protocol: "tts", requestId: "id", ok: true, data: "old", error: null, session: "old" });
+  channel.respond({ protocol: "tts", requestId: "id", ok: true, data: "new", error: null, session });
+  assert.equal(await pending, "new");
+  client.dispose();
+});
+
+test("stale speech messages cannot affect a reused request ID", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "same", timeoutMs: 15 });
+  const old = client.call("tts", { payload: "old" });
+  const oldSession = new URL(channel.messages[0]).searchParams.get("session");
+  await assert.rejects(old, { code: "timeout" });
+  const current = client.call("tts", { payload: "new", timeoutMs: 1000 });
+  const session = new URL(channel.messages[1]).searchParams.get("session");
+  assert.notEqual(session, oldSession);
+  const challenge = "B".repeat(64);
+  channel.respond({ type: "bridge-challenge", protocol: "tts", requestId: "same", session: oldSession, challenge });
+  channel.respond({ protocol: "tts", requestId: "same", session: oldSession, ok: true, data: "old", error: null });
+  assert.equal(channel.messages.length, 2);
+  channel.respond({ type: "bridge-challenge", protocol: "tts", requestId: "same", session, challenge });
+  channel.respond({ protocol: "tts", requestId: "same", session, ok: true, data: "new", error: null });
+  assert.equal(await current, "new");
   client.dispose();
 });
 

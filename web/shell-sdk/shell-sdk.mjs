@@ -47,13 +47,23 @@ export class ShellClient {
     const names = new Set();
     for (const [key, value] of Object.entries(parameters)) {
       const normalized = key.toLowerCase();
-      if (!key.trim() || normalized === "requestid" || names.has(normalized) || typeof value !== "string") {
+      if (!key.trim() || normalized === "requestid" || (protocol === "tts" && normalized === "session") ||
+          names.has(normalized) || typeof value !== "string") {
         return Promise.reject(new NativeBridgeError("invalid_request", "Invalid native request parameter."));
       }
       names.add(normalized);
       query.append(key, value);
     }
     query.set("requestId", requestId);
+    let session = null;
+    if (protocol === "tts") {
+      try {
+        session = globalThis.crypto.randomUUID().replaceAll("-", "");
+      } catch {
+        return Promise.reject(new NativeBridgeError("unavailable", "Cannot create a document session."));
+      }
+      query.set("session", session);
+    }
     const request = `${protocol}://${encodeURIComponent(payload)}?${query}`;
     if (request.length > 8192) {
       return Promise.reject(new NativeBridgeError("invalid_request", "Native request is too long."));
@@ -64,33 +74,36 @@ export class ShellClient {
         this.pending.delete(requestId);
         reject(new NativeBridgeError("timeout", "The native request timed out."));
       }, timeoutMs);
-      const requestState = { protocol, resolve, reject, timer };
+      const requestState = { protocol, resolve, reject, timer, session, challenged: false };
       this.pending.set(requestId, requestState);
       try {
-        const reply = this.channel.postMessage(request);
-        if (reply && typeof reply.then === "function") {
-          Promise.resolve(reply).then(
-            result => {
-              if (this.pending.get(requestId) === requestState) {
-                this.handleMessage(result, requestId);
-              }
-            },
-            error => {
-              const pending = this.pending.get(requestId);
-              if (pending === requestState) {
-                clearTimeout(pending.timer);
-                this.pending.delete(requestId);
-                pending.reject(new NativeBridgeError("transport_error", String(error)));
-              }
-            }
-          );
-        }
+        this.send(request, requestId, requestState);
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(requestId);
         reject(new NativeBridgeError("transport_error", String(error)));
       }
     });
+  }
+
+  send(request, requestId, requestState) {
+    const reply = this.channel.postMessage(request);
+    if (reply && typeof reply.then === "function") {
+      Promise.resolve(reply).then(
+        result => {
+          if (this.pending.get(requestId) === requestState) {
+            this.handleMessage(result, requestId);
+          }
+        },
+        error => {
+          if (this.pending.get(requestId) === requestState) {
+            clearTimeout(requestState.timer);
+            this.pending.delete(requestId);
+            requestState.reject(new NativeBridgeError("transport_error", String(error)));
+          }
+        }
+      );
+    }
   }
 
   handleMessage(result, expectedRequestId = null) {
@@ -101,16 +114,37 @@ export class ShellClient {
         return;
       }
     }
+    if (result?.type === "bridge-challenge") {
+      const pending = this.pending.get(result.requestId);
+      if (!pending || pending.challenged || pending.protocol !== result.protocol ||
+          !pending.session || result.session !== pending.session ||
+          (expectedRequestId !== null && expectedRequestId !== result.requestId) ||
+          typeof result.challenge !== "string" || !/^[A-F0-9]{64}$/.test(result.challenge)) {
+        return;
+      }
+      pending.challenged = true;
+      try {
+        this.send(`bridgeack://${result.challenge}?requestId=${encodeURIComponent(result.requestId)}`, result.requestId, pending);
+      } catch (error) {
+        clearTimeout(pending.timer);
+        this.pending.delete(result.requestId);
+        pending.reject(new NativeBridgeError("transport_error", String(error)));
+      }
+      return;
+    }
     if (!result || typeof result !== "object" || typeof result.requestId !== "string" ||
         (expectedRequestId !== null && result.requestId !== expectedRequestId) ||
         typeof result.protocol !== "string" || typeof result.ok !== "boolean" ||
         !Object.hasOwn(result, "data") || !Object.hasOwn(result, "error")) {
       return;
     }
+    const pending = this.pending.get(result.requestId);
+    if (pending?.session && pending.session !== result.session) {
+      return;
+    }
     if (globalThis.window && typeof globalThis.CustomEvent === "function") {
       globalThis.window.dispatchEvent(new CustomEvent("fichup:native-result", { detail: result }));
     }
-    const pending = this.pending.get(result.requestId);
     if (!pending || pending.protocol !== result.protocol) {
       return;
     }
