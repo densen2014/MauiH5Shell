@@ -1,6 +1,6 @@
 # MauiH5Shell
 
-面向现有 H5 系统的 .NET MAUI 通用壳项目，计划配合系列博客从零逐步构建。
+面向现有 H5 系统的 .NET MAUI 通用壳项目，计划配合系列博客从零逐步构建，兼顾教学与实际使用，最终以发布到 Apple App Store 和 Google Play 为目标。
 
 ## 当前状态
 
@@ -16,21 +16,22 @@
 - `web/shell-sdk`：预留的 H5 桥接 SDK。
 - `web/demo`：预留的开发调试页面。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
-- `docs/blog`：预留的系列博客。
+- `docs/blog`：系列博客总序、章节概要及文章占位文件，见[系列总序](docs/blog/00-foreword.md)。
 - `.github/workflows`：预留的自动化构建和发布流程。
 
 ## 构建
 
-项目目标为 .NET 10。`global.json` 优先选择 .NET 10.0.400 同一功能区段的 SDK；
-未安装时允许回退到较新的主版本。构建 MAUI 应用还需要所选 SDK 的对应 MAUI 工作负载，
+项目目标为 .NET 11。`global.json` 选择 .NET 11.0.100 或更新的 .NET 11 功能区段；
+不会自动选择 .NET 12。构建 MAUI 应用还需要所选 SDK 的对应 MAUI 工作负载，
 以及目标平台的开发工具。iOS 和 Mac Catalyst 的本机编译需要 macOS 和 Xcode。
+当前 Android 最低目标版本为 API 24。
 
 ```powershell
 dotnet workload restore .\src\MauiH5Shell.App\MauiH5Shell.App.csproj
-dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net10.0-windows10.0.19041.0
-dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net10.0-android
+dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-windows10.0.19041.0
+dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android
 dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
 ```
 
-应用标识和签名配置目前为模板占位值，发布前需按自己的应用修改。
+应用标识和签名配置目前为模板占位值，发布前需按自己的应用修改。商店发布尚未提交，能否上架以届时的审核结果为准。
 开源许可证尚未选定，在确定许可证及检查第三方依赖许可前不应视为已完成开源发布。
