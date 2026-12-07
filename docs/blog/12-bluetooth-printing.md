@@ -41,6 +41,50 @@ for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)
 
 同一 `BleChunkWriter` 实例用信号量串行化任务；写入失败或取消会立即停止，不自动重发。若发送中断，打印机可能已经收到部分数据，结果不确定。
 
+完整的 `BleChunkWriter.cs`：
+
+```csharp
+namespace MauiH5Shell.Core.Printing;
+
+public sealed class BleChunkWriter
+{
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    public async Task SendAsync(
+        ReadOnlyMemory<byte> payload,
+        int maximumChunkSize,
+        Func<ReadOnlyMemory<byte>, CancellationToken, Task> writeAsync,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(writeAsync);
+        if (payload.IsEmpty || payload.Length > EscPosReceipt.MaximumBytes)
+        {
+            throw new ArgumentException("The print job has an invalid size.", nameof(payload));
+        }
+
+        if (maximumChunkSize is < 1 or > 512)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumChunkSize));
+        }
+
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = Math.Min(maximumChunkSize, payload.Length - offset);
+                await writeAsync(payload.Slice(offset, count), cancellationToken);
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+}
+```
+
 ## 2. 搜索并连接设备
 
 Android 版本使用 `Plugin.BLE`。Android 12 及以上请求附近设备的扫描和连接权限，旧版本请求位置权限；应用仅在用户点击搜索后扫描。搜索结果显示设备名称和 ID，选择设备后连接，枚举服务及其可响应写入的特征。用户需要对照打印机文档选择服务 UUID 和特征 UUID，并确认发送小票，不能把任意可写特征都当作打印机。页面允许输入最多 4096 字符的可打印 ASCII；它使用第十一篇的 `PrintableReceipt.Build` 生成数据，不支持中文或直接输入控制命令。
