@@ -73,6 +73,57 @@ var receipt = new EscPosReceipt().RasterImage(9, 2, pixels).Feed(2);
 
 每位的 1 表示黑点、0 表示白点；不足一字节的行尾低位必须补 0。方法验证宽高、数据长度和补位，并在写入前检查总字节限制。打印前应按设备纸宽缩放图片；命令支持情况和可打印的单幅高度取决于具体机型。对于长图，可由调用方切成多幅再逐幅发送。
 
+`MonochromeRaster.cs` 完整代码：
+
+```csharp
+namespace MauiH5Shell.Core.Printing;
+
+public static class MonochromeRaster
+{
+    public static byte[] FromRgba(ReadOnlySpan<byte> rgba, int width, int height, byte threshold = 128)
+    {
+        if (width is < 1 or > 524280)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width));
+        }
+        if (height is < 1 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height));
+        }
+
+        var pixelCount = (long)width * height;
+        if (rgba.Length != pixelCount * 4)
+        {
+            throw new ArgumentException("RGBA data must contain exactly four bytes per pixel.", nameof(rgba));
+        }
+
+        var rowBytes = (width + 7) / 8;
+        var outputLength = (long)rowBytes * height;
+        if (outputLength > EscPosReceipt.MaximumBytes - 10)
+        {
+            throw new ArgumentException("The raster image exceeds the maximum receipt size.", nameof(rgba));
+        }
+
+        var output = new byte[(int)outputLength];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var source = (y * width + x) * 4;
+                var alpha = rgba[source + 3];
+                var luminance = (299 * rgba[source] + 587 * rgba[source + 1] + 114 * rgba[source + 2] + 500) / 1000;
+                var composited = (luminance * alpha + 255 * (255 - alpha) + 127) / 255;
+                if (composited < threshold)
+                {
+                    output[y * rowBytes + x / 8] |= (byte)(0x80 >> (x % 8));
+                }
+            }
+        }
+        return output;
+    }
+}
+```
+
 ## 5. 完整小票生成器
 
 下面是 `EscPosReceipt.cs`，放在核心项目的 `Printing` 目录：
