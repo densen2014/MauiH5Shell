@@ -31,21 +31,17 @@ return WebAddress.TryParseHttps(source, out var sourceUri) &&
 private void OnBridgeNavigationStarting(
     CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
 {
-    bridgePageReady = false;
-    currentNavigationId = args.NavigationId;
+    bridgeNavigation.Start(args.NavigationId);
 }
 
 private void OnBridgeNavigationCompleted(
     CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
 {
-    if (args.NavigationId == currentNavigationId)
-    {
-        bridgePageReady = args.IsSuccess && TrustedOrigin.Matches(sender.Source, homeUrl);
-    }
+    bridgeNavigation.Complete(args.NavigationId, args.IsSuccess, sender.Source, homeUrl);
 }
 ```
 
-处理消息时再次核对来源及当前页面。Windows 中这两项能力同步完成；以后接入异步扫码或打印时，还需在返回前检查导航代次，不能把旧页面的结果发送给新页面。
+`BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时再次核对来源及当前页面。Windows 中这两项能力同步完成；以后接入异步扫码或打印时，还需在返回前检查导航代次，不能把旧页面的结果发送给新页面。仅检查同源和导航状态也不能证明排队消息属于同源的新旧文档中哪一个；敏感功能还需要绑定到具体文档的会话机制及进一步的平台验证。
 
 ## 3. 注册两项真实能力
 

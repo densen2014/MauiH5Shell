@@ -12,8 +12,7 @@ public partial class MainPage
 
     private WebView2? bridgeView;
     private CoreWebView2? bridgeCore;
-    private bool bridgePageReady;
-    private ulong currentNavigationId;
+    private readonly BridgeNavigationState bridgeNavigation = new();
 
     private void InitializeWindowsBridge()
     {
@@ -69,7 +68,7 @@ public partial class MainPage
 
     private void DetachBridgeCore()
     {
-        bridgePageReady = false;
+        bridgeNavigation.Reset();
         if (bridgeCore is null)
         {
             return;
@@ -83,24 +82,24 @@ public partial class MainPage
 
     private void OnBridgeNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
-        bridgePageReady = false;
-        currentNavigationId = args.NavigationId;
+        bridgeNavigation.Start(args.NavigationId);
     }
 
     private void OnBridgeNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
-        if (args.NavigationId == currentNavigationId)
-        {
-            bridgePageReady = args.IsSuccess && TrustedOrigin.Matches(sender.Source, homeUrl);
-        }
+        bridgeNavigation.Complete(args.NavigationId, args.IsSuccess, sender.Source, homeUrl);
     }
 
     private void OnBridgeMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        if (!bridgePageReady ||
-            !TrustedOrigin.Matches(args.Source, homeUrl) ||
-            !TrustedOrigin.Matches(sender.Source, homeUrl))
+        if (!bridgeNavigation.CanReceive(args.Source, sender.Source, homeUrl))
         {
+            return;
+        }
+
+        if (args.WebMessageAsJson.Length > NativeProtocol.MaximumRequestLength * 6 + 2)
+        {
+            ShowStatus(Text("原生请求过长。", "La solicitud nativa es demasiado larga.", "Native request is too long."));
             return;
         }
 
