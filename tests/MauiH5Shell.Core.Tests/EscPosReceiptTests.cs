@@ -17,6 +17,51 @@ public class EscPosReceiptTests
         Assert.Equal("1B401B6101544553540A1B64021D5600", Convert.ToHexString(result));
     }
 
+    [Fact]
+    public void ProducesQrModelSizeCorrectionStoreAndPrintCommands()
+    {
+        var result = new EscPosReceipt().QrCode("OK"u8, 5, QrErrorCorrection.High).ToArray();
+        Assert.Equal("1B401D286B0400314132001D286B03003143051D286B03003145331D286B05003150304F4B1D286B0300315130", Convert.ToHexString(result));
+    }
+
+    [Fact]
+    public void EncodesQrLengthAcrossTwoBytes()
+    {
+        var result = new EscPosReceipt().QrCode(new byte[253]).ToArray();
+        Assert.Equal(new byte[] { 0x00, 0x01 }, result[30..32]);
+    }
+
+    [Fact]
+    public void AcceptsMaximumQrPayloadAndExactReceiptLimit()
+    {
+        var maximumQr = new EscPosReceipt().QrCode(new byte[EscPosReceipt.MaximumQrBytes], correction: QrErrorCorrection.High);
+        Assert.Equal(2 + 41 + EscPosReceipt.MaximumQrBytes, maximumQr.ToArray().Length);
+
+        var receipt = new EscPosReceipt().Line(new string('x', EscPosReceipt.MaximumBytes - 45)).QrCode([1]);
+        Assert.Equal(EscPosReceipt.MaximumBytes, receipt.ToArray().Length);
+    }
+
+    [Fact]
+    public void RejectsInvalidQrInputsWithoutModifyingReceipt()
+    {
+        var receipt = new EscPosReceipt();
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.QrCode([]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.QrCode(new byte[EscPosReceipt.MaximumQrBytes + 1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.QrCode([1], 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.QrCode([1], 17));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.QrCode([1], correction: (QrErrorCorrection)52));
+        Assert.Equal("1B40", Convert.ToHexString(receipt.ToArray()));
+    }
+
+    [Fact]
+    public void DoesNotModifyReceiptOnOversizeQr()
+    {
+        var receipt = new EscPosReceipt().Line(new string('x', EscPosReceipt.MaximumBytes - 5));
+        var before = receipt.ToArray();
+        Assert.Throws<InvalidOperationException>(() => receipt.QrCode([1]));
+        Assert.Equal(before, receipt.ToArray());
+    }
+
     [Theory]
     [InlineData("中文")]
     [InlineData("line\nnext")]
