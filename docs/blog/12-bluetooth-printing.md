@@ -6,16 +6,29 @@ JovenUno 同时处理 BLE、蓝牙经典和厂商打印路径。蓝牙不是一�
 
 BLE 特征值单次写入的有效数据长度由连接、操作系统、MTU 和设备协议决定，不能假设所有打印机都接受相同大小。平台适配器需要在连接并发现写入特征后，确定实际允许的最大长度，再传入核心层。
 
-`src/MauiH5Shell.Core/Printing/BleChunkWriter.cs` 接受完整数据、最大分包长度和平台提供的写入函数：
+`src/MauiH5Shell.Core/Printing/BleChunkWriter.cs` 接受完整数据、最大分包长度和平台提供的写入函数。先不连接设备，可以用下面的完整示例观察分包结果：
 
 ```csharp
-await writer.SendAsync(bytes, maximumChunkSize, async (chunk, token) =>
+using MauiH5Shell.Core.Printing;
+
+var bytes = new EscPosReceipt().Line("BLE TEST").Feed(2).ToArray();
+var writer = new BleChunkWriter();
+var chunks = new List<byte[]>();
+
+await writer.SendAsync(bytes, 8, (chunk, cancellationToken) =>
 {
-    await characteristicWriter.WriteAsync(chunk, token);
-}, cancellationToken);
+    cancellationToken.ThrowIfCancellationRequested();
+    chunks.Add(chunk.ToArray());
+    return Task.CompletedTask;
+});
+
+foreach (var chunk in chunks)
+{
+    Console.WriteLine(Convert.ToHexString(chunk));
+}
 ```
 
-上面 `characteristicWriter` 是演示适配接口的示意对象。数据一次只发一包，等待当前写入完成再发送下一包：
+这里用列表代替蓝牙设备，仅用于观察分包；实际传输函数见下面的 Android 代码。数据一次只发一包，等待当前写入完成再发送下一包：
 
 ```csharp
 for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)

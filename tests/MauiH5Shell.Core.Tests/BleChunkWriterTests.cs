@@ -5,6 +5,24 @@ namespace MauiH5Shell.Core.Tests;
 public class BleChunkWriterTests
 {
     [Fact]
+    public async Task BlogExamplePreservesCompleteReceipt()
+    {
+        var bytes = new EscPosReceipt().Line("BLE TEST").Feed(2).ToArray();
+        var writer = new BleChunkWriter();
+        var chunks = new List<byte[]>();
+
+        await writer.SendAsync(bytes, 8, (chunk, cancellationToken) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            chunks.Add(chunk.ToArray());
+            return Task.CompletedTask;
+        });
+
+        Assert.All(chunks, chunk => Assert.InRange(chunk.Length, 1, 8));
+        Assert.Equal(bytes, chunks.SelectMany(chunk => chunk).ToArray());
+    }
+
+    [Fact]
     public async Task WritesOrderedChunksUsingProvidedLimit()
     {
         var chunks = new List<byte[]>();
