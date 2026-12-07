@@ -30,7 +30,7 @@ Android 清单声明 `CAMERA`，并将相机硬件标为非必需，让没有相
                     OnDetectionFinished="OnDetectionFinished" />
 ```
 
-页面还有状态提示和关闭按钮。主页的“扫码”按钮通过 `Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()))` 打开它。界面文字按中文、西班牙文和英文显示。
+页面还有状态提示和关闭按钮。主页的“扫码”按钮通过 `Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()))` 打开它。界面文字按中文、西班牙文和英文显示。第十六篇在这一页面增加键盘模拟扫码枪输入。
 
 ## 3. 按需请求权限并管理相机
 

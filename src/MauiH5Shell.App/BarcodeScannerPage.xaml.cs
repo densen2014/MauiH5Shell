@@ -1,5 +1,6 @@
 using System.Globalization;
 using BarcodeScanning;
+using MauiH5Shell.Core.Scanning;
 
 namespace MauiH5Shell.App;
 
@@ -16,6 +17,7 @@ public partial class BarcodeScannerPage : ContentPage
         Title = Text("扫码", "Escanear", "Scan");
         StatusLabel.Text = Text("请将相机对准条码。", "Apunte la cámara al código.", "Point the camera at a barcode.");
         CancelButton.Text = Text("关闭", "Cerrar", "Close");
+        KeyboardInput.Placeholder = Text("条码或扫码枪输入", "Código o entrada de escáner", "Barcode or keyboard scanner input");
         CameraView.BarcodeSymbologies = BarcodeFormats.All;
     }
 
@@ -60,7 +62,27 @@ public partial class BarcodeScannerPage : ContentPage
     private void OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)
     {
         var value = e.BarcodeResults.FirstOrDefault()?.RawValue;
-        if (string.IsNullOrWhiteSpace(value) || Interlocked.Exchange(ref detected, 1) != 0)
+        SubmitInput(value, ScanInputSource.Camera);
+    }
+
+    private void OnKeyboardInputCompleted(object? sender, EventArgs e)
+    {
+        SubmitInput(KeyboardInput.Text, ScanInputSource.KeyboardOrManual);
+    }
+
+    private void SubmitInput(string? value, ScanInputSource source)
+    {
+        if (!ScanInput.TryCreate(value, source, out var result))
+        {
+            if (source == ScanInputSource.KeyboardOrManual || !string.IsNullOrWhiteSpace(value))
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                    StatusLabel.Text = Text("请输入不超过 4096 字符的条码。", "Introduzca un código de hasta 4096 caracteres.", "Enter a barcode of at most 4096 characters."));
+            }
+            return;
+        }
+
+        if (Interlocked.Exchange(ref detected, 1) != 0)
         {
             return;
         }
@@ -75,7 +97,7 @@ public partial class BarcodeScannerPage : ContentPage
             try
             {
                 CameraView.CameraEnabled = false;
-                await DisplayAlertAsync(Text("扫码结果", "Resultado", "Scan result"), value, "OK");
+                await DisplayAlertAsync(Text("扫码结果", "Resultado", "Scan result"), result!.Value, "OK");
                 if (active)
                 {
                     await CloseAsync();

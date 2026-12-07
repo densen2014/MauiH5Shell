@@ -4,9 +4,11 @@
              xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
              x:Class="MauiH5Shell.App.BarcodeScannerPage"
              Title="Scan">
-    <Grid RowDefinitions="*,Auto,Auto" Padding="12" RowSpacing="8">
+    <Grid RowDefinitions="*,Auto,Auto,Auto" Padding="12" RowSpacing="8">
         <scanner:CameraView x:Name="CameraView" OnDetectionFinished="OnDetectionFinished" />
         <Label x:Name="StatusLabel" Grid.Row="1" Text="Point the camera at a barcode." />
-        <Button x:Name="CancelButton" Grid.Row="2" Text="Close" Clicked="OnCancelClicked" />
+        <Entry x:Name="KeyboardInput" Grid.Row="2" Placeholder="Barcode or keyboard scanner input"
+               ReturnType="Done" Completed="OnKeyboardInputCompleted" />
+        <Button x:Name="CancelButton" Grid.Row="3" Text="Close" Clicked="OnCancelClicked" />
     </Grid>
 </ContentPage>
