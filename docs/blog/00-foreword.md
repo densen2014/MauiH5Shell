@@ -255,4 +255,19 @@ ESC/POS 与打印机
 
 文章正文也介绍这些节点之后的改进，因此最新文章中的某些代码不在较早节点中。历史包含方案提交和后续完善提交，**并非严格的一篇对应且仅对应一次提交**；不要将上表误认为只有 16 次提交。
 
+## 当前源码索引
+
+| 章节 | 完整源码入口 |
+|---|---|
+| 1–2 | [应用工程](../../src/MauiH5Shell.App/MauiH5Shell.App.csproj)、[SDK 配置](../../global.json) |
+| 3–4 | [主页 XAML](../../src/MauiH5Shell.App/MainPage.xaml)、[主页逻辑](../../src/MauiH5Shell.App/MainPage.xaml.cs)、[地址校验](../../src/MauiH5Shell.Core/Navigation/WebAddress.cs) |
+| 5–6 | [协议解析](../../src/MauiH5Shell.Core/Bridge/NativeProtocol.cs)、[Windows 桥](../../src/MauiH5Shell.App/Platforms/Windows/MainPageBridge.cs)、[Android 桥](../../src/MauiH5Shell.App/Platforms/Android/MainPageBridge.cs)、[Apple 桥](../../src/MauiH5Shell.App/AppleBridge.cs) |
+| 7–8 | [扫码页面](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs)、[语音文本校验](../../src/MauiH5Shell.Core/Speech/SpeechText.cs)、[移动设备桥](../../src/MauiH5Shell.App/MobileSpeechBridge.cs) |
+| 9 | [提醒页面](../../src/MauiH5Shell.App/ReminderPage.xaml.cs)、[提醒调度](../../src/MauiH5Shell.App/ReminderScheduler.cs)、[网页请求校验](../../src/MauiH5Shell.Core/Reminders/BridgeReminderRequest.cs) |
+| 10 | [ESC/POS 小票](../../src/MauiH5Shell.Core/Printing/EscPosReceipt.cs)、[黑白点阵](../../src/MauiH5Shell.Core/Printing/MonochromeRaster.cs) |
+| 11–12 | [网络打印页面](../../src/MauiH5Shell.App/NetworkPrinterPage.xaml.cs)、[TCP 传输](../../src/MauiH5Shell.Core/Printing/TcpReceiptPrinter.cs)、[BLE 页面](../../src/MauiH5Shell.App/BlePrinterPage.xaml.cs)、[BLE 分包](../../src/MauiH5Shell.Core/Printing/BleChunkWriter.cs) |
+| 13 | [网页 SDK](../../web/shell-sdk/shell-sdk.mjs)、[网页演示](../../web/demo/) |
+| 14–15 | [核心测试](../../tests/MauiH5Shell.Core.Tests/)、[自动化测试](../../.github/workflows/core-tests.yml)、[iOS 隐私声明](../../src/MauiH5Shell.App/Platforms/iOS/Resources/PrivacyInfo.xcprivacy) |
+| 16 | [扫码输入模型](../../src/MauiH5Shell.Core/Scanning/ScanInput.cs)、[扫码页面](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml) |
+
 项目尚未提交或上架。平台限制、设备验证及商店发布进展应随项目演进同步更新。
