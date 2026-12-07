@@ -21,7 +21,7 @@ try {
 }
 ```
 
-各平台消息通道均提供 `getapis`、`deviceinfo` 和 `tts`；Android 需要支持 Web Message Listener 的系统 WebView。普通浏览器会得到 `unavailable`；扫码、提醒及打印并未向网页开放。
+各平台消息通道均提供 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android 需要支持 Web Message Listener 的系统 WebView。普通浏览器会得到 `unavailable`；提醒及打印尚未向网页开放。扫码调用可参见 `web/demo/scan.html`，其结果通过 `textContent` 展示，不把识别文本作为 HTML 或命令执行。
 
 ## 2. 请求和结果如何对应
 

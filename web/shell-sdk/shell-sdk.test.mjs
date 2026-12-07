@@ -211,6 +211,44 @@ test("supports two-phase speech over Android string messages", async () => {
   client.dispose();
 });
 
+test("scan requires its own live session and reports cancellation", async () => {
+  const channel = new FakeChannel();
+  let id = 0;
+  const client = new ShellClient({ channel, createId: () => id++ === 0 ? "scan" : "another" });
+  const pending = client.call("scan", { timeoutMs: 1000 });
+  const session = new URL(channel.messages[0]).searchParams.get("session");
+  await assert.rejects(client.call("scan", { parameters: { session: "override" } }), { code: "invalid_request" });
+  channel.respond({ type: "bridge-challenge", protocol: "scan", requestId: "scan", session: "old", challenge: "A".repeat(64) });
+  assert.equal(channel.messages.length, 1);
+  channel.respond({ type: "bridge-challenge", protocol: "scan", requestId: "scan", session, challenge: "A".repeat(64) });
+  assert.equal(channel.messages.length, 2);
+  channel.respond({ protocol: "scan", requestId: "scan", session: "old", ok: true, data: { value: "old" }, error: null });
+  channel.respond({ protocol: "scan", requestId: "scan", session, ok: false, data: null, error: "Scan cancelled." });
+  await assert.rejects(pending, { code: "native_error", message: "Scan cancelled." });
+  client.dispose();
+});
+
+test("scan works over Apple promise replies", async () => {
+  let session;
+  const channel = {
+    postMessage(request) {
+      const url = new URL(request);
+      const requestId = url.searchParams.get("requestId");
+      if (url.protocol === "scan:") {
+        session = url.searchParams.get("session");
+        return Promise.resolve(JSON.stringify({
+          type: "bridge-challenge", protocol: "scan", requestId, session, challenge: "E".repeat(64)
+        }));
+      }
+      assert.equal(url.protocol, "bridgeack:");
+      return Promise.resolve(JSON.stringify({ protocol: "scan", requestId, session, ok: true, data: { value: "123", source: "Camera" }, error: null }));
+    }
+  };
+  const client = new ShellClient({ channel, createId: () => "apple-scan" });
+  assert.deepEqual(await client.call("scan"), { value: "123", source: "Camera" });
+  client.dispose();
+});
+
 test("handles transport exceptions without retaining pending requests", async () => {
   const channel = new FakeChannel();
   channel.postMessage = () => { throw new Error("offline"); };

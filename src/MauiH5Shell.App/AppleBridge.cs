@@ -62,9 +62,9 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol is "tts" or "bridgeack")
+            if (request!.Protocol is "tts" or "scan" or "bridgeack")
             {
-                owner.HandleMobileSpeech(request,
+                owner.HandleMobileOperation(request,
                     json => replyHandler(new NSString(json), null!),
                     () => owner.appleBridgeController == controller && TrustedOrigin.Matches(view.Url?.AbsoluteString, owner.homeUrl));
                 return;

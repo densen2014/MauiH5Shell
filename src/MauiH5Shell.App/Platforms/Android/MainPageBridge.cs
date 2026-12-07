@@ -68,9 +68,9 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol is "tts" or "bridgeack")
+            if (request!.Protocol is "tts" or "scan" or "bridgeack")
             {
-                owner.HandleMobileSpeech(request, replyProxy.PostMessage, () =>
+                owner.HandleMobileOperation(request, replyProxy.PostMessage, () =>
                     owner.androidBridgeView == view && TrustedOrigin.Matches(view.Url, owner.homeUrl));
                 return;
             }

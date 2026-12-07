@@ -1,14 +1,15 @@
 #if ANDROID || IOS || MACCATALYST
 using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
+using MauiH5Shell.Core.Scanning;
 using MauiH5Shell.Core.Speech;
 
 namespace MauiH5Shell.App;
 
 public partial class MainPage
 {
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts" };
-    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "bridgeack" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack" };
     private readonly BridgeChallengeStore mobileChallenges = new();
     private long mobileGeneration;
     private CancellationTokenSource? mobileSpeechCancellation;
@@ -20,13 +21,18 @@ public partial class MainPage
         mobileSpeechCancellation?.Cancel();
     }
 
-    private void HandleMobileSpeech(NativeRequest request, Action<string> reply, Func<bool> isTrusted)
+    private void HandleMobileOperation(NativeRequest request, Action<string> reply, Func<bool> isTrusted)
     {
-        if (request.Protocol == "tts")
+        if (request.Protocol is "tts" or "scan")
         {
-            if (!BridgeSpeechRequest.IsValid(request))
+            if (request.Protocol == "tts" && !BridgeSpeechRequest.IsValid(request))
             {
                 reply(MobileSpeechResult(request, false, "Invalid speech request."));
+                return;
+            }
+            if (request.Protocol == "scan" && !BridgeScanRequest.IsValid(request))
+            {
+                reply(ScanResult(request, null, "Invalid scan request."));
                 return;
             }
             var session = request.Parameters["session"];
@@ -46,7 +52,9 @@ public partial class MainPage
             catch (InvalidOperationException exception)
             {
                 System.Diagnostics.Debug.WriteLine(exception);
-                reply(MobileSpeechResult(request, false, "Too many pending native requests."));
+                reply(request.Protocol == "scan"
+                    ? ScanResult(request, null, "Too many pending native requests.")
+                    : MobileSpeechResult(request, false, "Too many pending native requests."));
             }
             return;
         }
@@ -57,7 +65,33 @@ public partial class MainPage
             reply(new NativeResult("bridgeack", request.RequestId, false, null, "Challenge expired or invalid.").ToJson());
             return;
         }
-        _ = SpeakFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
+        if (original.Protocol == "scan")
+        {
+            _ = ScanFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
+        }
+        else
+        {
+            _ = SpeakFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
+        }
+    }
+
+    private async Task ScanFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)
+    {
+        var result = await ScanFromBridgeAsync(request);
+        try
+        {
+            reply(generation == mobileGeneration && isTrusted()
+                ? result
+                : new NativeResult("bridgeack", request.RequestId, false, null, "Document changed.").ToJson());
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            if (generation == mobileGeneration)
+            {
+                ShowStatus(Text("无法发送扫码结果。", "No se pudo enviar el resultado.", "Could not deliver the scan result."));
+            }
+        }
     }
 
     private async Task SpeakFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using MauiH5Shell.Core.Navigation;
+using MauiH5Shell.Core.Scanning;
 using MauiH5Shell.Core.Speech;
 
 namespace MauiH5Shell.App;
@@ -12,6 +13,7 @@ public partial class MainPage : ContentPage
     private string? pendingUrl;
     private bool invalidSavedHome;
     private CancellationTokenSource? speechCancellation;
+    private bool scanning;
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     public MainPage()
@@ -99,10 +101,9 @@ public partial class MainPage : ContentPage
 
     private async void OnScanClicked(object? sender, EventArgs e)
     {
-        ScanButton.IsEnabled = false;
         try
         {
-            await Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()));
+            await OpenScannerAsync();
         }
         catch (Exception exception)
         {
@@ -112,8 +113,26 @@ public partial class MainPage : ContentPage
                 Text("无法打开扫码页面。", "No se pudo abrir el escáner.", "Could not open the scanner."),
                 "OK");
         }
+    }
+
+    private async Task<ScanInput?> OpenScannerAsync()
+    {
+        if (scanning)
+        {
+            throw new InvalidOperationException("Scanner is busy.");
+        }
+
+        scanning = true;
+        ScanButton.IsEnabled = false;
+        try
+        {
+            var scanner = new BarcodeScannerPage();
+            await Navigation.PushModalAsync(new NavigationPage(scanner));
+            return await scanner.Result;
+        }
         finally
         {
+            scanning = false;
             ScanButton.IsEnabled = true;
         }
     }

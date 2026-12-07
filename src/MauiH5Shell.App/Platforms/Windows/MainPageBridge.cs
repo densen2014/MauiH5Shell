@@ -1,4 +1,5 @@
 using MauiH5Shell.Core.Bridge;
+using MauiH5Shell.Core.Scanning;
 using MauiH5Shell.Core.Speech;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
@@ -12,8 +13,8 @@ public partial class MainPage
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
     private readonly BridgeChallengeStore bridgeChallenges = new();
-    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts" };
-    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "bridgeack" };
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan" };
+    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack" };
     private long bridgeGeneration;
     private CancellationTokenSource? bridgeSpeechCancellation;
 
@@ -132,9 +133,9 @@ public partial class MainPage
             return;
         }
 
-        if (request!.Protocol == "tts")
+        if (request!.Protocol is "tts" or "scan")
         {
-            StartSpeechChallenge(sender, request);
+            StartOperationChallenge(sender, request);
             return;
         }
         if (request.Protocol == "bridgeack")
@@ -142,7 +143,14 @@ public partial class MainPage
             var original = bridgeChallenges.Consume(request.Payload, request.RequestId, bridgeGeneration, DateTimeOffset.UtcNow);
             if (original is not null)
             {
-                _ = SpeakFromBridgeAsync(sender, original, bridgeGeneration);
+                if (original.Protocol == "scan")
+                {
+                    _ = ScanFromWindowsBridgeAsync(sender, original, bridgeGeneration);
+                }
+                else
+                {
+                    _ = SpeakFromBridgeAsync(sender, original, bridgeGeneration);
+                }
             }
             return;
         }
@@ -150,11 +158,16 @@ public partial class MainPage
         sender.PostWebMessageAsJson(NativeDeviceBridge.Handle(request, WindowsFeatures).ToJson());
     }
 
-    private void StartSpeechChallenge(CoreWebView2 sender, NativeRequest request)
+    private void StartOperationChallenge(CoreWebView2 sender, NativeRequest request)
     {
-        if (!BridgeSpeechRequest.IsValid(request))
+        if (request.Protocol == "tts" && !BridgeSpeechRequest.IsValid(request))
         {
             SendSpeechResult(sender, request, false, "Invalid speech request.");
+            return;
+        }
+        if (request.Protocol == "scan" && !BridgeScanRequest.IsValid(request))
+        {
+            sender.PostWebMessageAsJson(ScanResult(request, null, "Invalid scan request."));
             return;
         }
         var session = request.Parameters["session"];
@@ -173,7 +186,35 @@ public partial class MainPage
         catch (InvalidOperationException exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
-            SendSpeechResult(sender, request, false, "Too many pending native requests.");
+            if (request.Protocol == "scan")
+            {
+                sender.PostWebMessageAsJson(ScanResult(request, null, "Too many pending native requests."));
+            }
+            else
+            {
+                SendSpeechResult(sender, request, false, "Too many pending native requests.");
+            }
+        }
+    }
+
+    private async Task ScanFromWindowsBridgeAsync(CoreWebView2 sender, NativeRequest request, long generation)
+    {
+        var result = await ScanFromBridgeAsync(request);
+        try
+        {
+            if (bridgeGeneration == generation && ReferenceEquals(sender, bridgeCore) &&
+                bridgeNavigation.CanReceive(sender.Source, sender.Source, homeUrl))
+            {
+                sender.PostWebMessageAsJson(result);
+            }
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            if (bridgeGeneration == generation)
+            {
+                ShowStatus(Text("无法发送扫码结果。", "No se pudo enviar el resultado.", "Could not deliver the scan result."));
+            }
         }
     }
 
