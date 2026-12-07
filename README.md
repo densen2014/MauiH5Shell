@@ -12,11 +12,11 @@
 
 - `src/MauiH5Shell.App`：MAUI 应用、界面和平台相关实现。
 - `src/MauiH5Shell.Core`：计划存放协议模型、规则和平台无关的逻辑。
-- `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，目前没有测试用例。
+- `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，已有 HTTPS 地址校验测试。
 - `web/shell-sdk`：预留的 H5 桥接 SDK。
 - `web/demo`：预留的开发调试页面。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
-- `docs/blog`：系列博客总序、章节概要及文章占位文件，见[系列总序](docs/blog/00-foreword.md)。
+- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五篇起的设备能力文章描述实现方案，相关功能尚未接入应用。
 - `.github/workflows`：预留的自动化构建和发布流程。
 
 ## 构建
