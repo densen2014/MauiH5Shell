@@ -5,7 +5,7 @@
 ## 当前状态
 
 目前已有基础 WebView 页面、首页地址设置、HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。
-已增加 FichUp 风格的协议解析和结果模型，并在 Windows 接入同源消息通道，支持 `getapis` 和 `deviceinfo`；Android 和 Apple 平台尚未接入桥接。原生界面提供扫码、朗读和 Android/iOS 单条一次性提醒，但尚未向 H5 开放；打印尚未实现。示例不适合生产使用。
+已增加 FichUp 风格的协议解析和结果模型，并在 Windows 接入同源消息通道，支持 `getapis` 和 `deviceinfo`；Android 和 Apple 平台尚未接入桥接。原生界面提供扫码、朗读和 Android/iOS 单条一次性提醒，但尚未向 H5 开放；ESC/POS 核心仅支持生成 ASCII 测试字节，打印传输尚未实现。示例不适合生产使用。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
@@ -16,7 +16,7 @@
 - `web/shell-sdk`：预留的 H5 桥接 SDK。
 - `web/demo`：Windows 消息通道设备信息演示页，需要部署在已配置的 HTTPS 首页同源站点。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
-- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五至九篇实现了协议模型、Windows 设备信息通道以及部分原生设备能力；后续设备能力文章仍描述实现方案。
+- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五至十篇实现了协议模型、Windows 设备信息通道、部分原生设备能力和 ESC/POS 字节生成；后续文章仍描述实现方案。
 - `.github/workflows`：预留的自动化构建和发布流程。
 
 ## 构建
