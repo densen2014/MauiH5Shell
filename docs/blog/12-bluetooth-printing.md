@@ -1,6 +1,6 @@
-# 第 12 篇：蓝牙打印先解决分包
+# 第 12 篇：连接 BLE 打印机并解决分包
 
-JovenUno 同时处理 BLE、蓝牙经典和厂商打印路径。蓝牙不是一种统一的打印协议：本章先把 BLE 写入过程中与平台无关的**分包和顺序控制**提取出来，暂不假装已经完成设备发现与连接。
+JovenUno 同时处理 BLE、蓝牙经典和厂商打印路径。蓝牙不是一种统一的打印协议：本章先把 BLE 写入过程中与平台无关的**分包和顺序控制**提取出来，再在 Android 原生界面接入设备搜索、连接及测试票。
 
 ## 1. 为什么需要分包
 
@@ -15,7 +15,7 @@ await writer.SendAsync(bytes, maximumChunkSize, async (chunk, token) =>
 }, cancellationToken);
 ```
 
-上面 `characteristicWriter` 是未来平台适配器的示意对象，不是目前工程中已有的类。数据一次只发一包，等待当前写入完成再发送下一包：
+上面 `characteristicWriter` 是演示适配接口的示意对象。数据一次只发一包，等待当前写入完成再发送下一包：
 
 ```csharp
 for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)
@@ -28,15 +28,30 @@ for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)
 
 同一 `BleChunkWriter` 实例用信号量串行化任务；写入失败或取消会立即停止，不自动重发。若发送中断，打印机可能已经收到部分数据，结果不确定。
 
-## 2. 平台适配器还需要什么
+## 2. 搜索并连接设备
 
-真正连接 BLE 打印机还需要扫描、权限、用户选择、连接、服务与特征发现、协商数据长度、选择写入类型、断线处理和资源释放。不同设备的服务 UUID 与特征 UUID 不能一概而论；无响应写入还需要按设备和平台处理流控。
+Android 版本使用 `Plugin.BLE`。Android 12 及以上请求附近设备的扫描和连接权限，旧版本请求位置权限；应用仅在用户点击搜索后扫描。搜索结果显示设备名称和 ID，选择设备后连接，枚举服务及其可响应写入的特征。用户需要对照打印机文档选择服务 UUID 和特征 UUID，并确认发送测试票，不能把任意可写特征都当作打印机。
 
-蓝牙经典串口与 BLE 不同，Apple 平台的经典蓝牙接入也有额外约束。不能把本章分包器当成已经实现的完整蓝牙打印。
+```csharp
+characteristic.WriteType = CharacteristicWriteType.WithResponse;
+await writer.SendAsync(receipt, 20, async (chunk, token) =>
+{
+    var status = await MainThread.InvokeOnMainThreadAsync(
+        () => characteristic.WriteAsync(chunk.ToArray(), token));
+    if (status != 0)
+    {
+        throw new InvalidOperationException($"Bluetooth write failed: {status}.");
+    }
+}, cancellationToken);
+```
+
+使用 20 字节兼容默认 ATT MTU，不尝试自动协商较大的数据包；逐包等待写入响应，失败不自动重试。连接、发送和退出都需要处理异常，发送结束后主动断开。响应成功表示 GATT 写入被确认，不代表打印机已经出纸。Android 的 `neverForLocation` 扫描声明可能会过滤部分设备，应针对目标设备验证。
+
+此示例仅支持具有带响应写入特征且接受 ESC/POS 数据的 BLE 设备，不支持仅无响应写入、蓝牙经典串口、厂商私有协议，也尚未向 H5 开放。Apple 和 Windows 的 BLE 接入需单独实现。
 
 ## 3. 测试
 
-`BleChunkWriterTests` 检查分包边界、顺序、写入异常、取消、异常后的锁释放和参数校验。这些测试不连接蓝牙设备。完整适配器接入后，还需验证扫描与授权、特征支持、长票、断线和真实设备的流控行为。
+`BleChunkWriterTests` 检查分包边界、顺序、写入异常、取消、异常后的锁释放和参数校验。这些测试不连接蓝牙设备；实际接入还需验证扫描与授权、特征支持、断线和真实设备的行为。
 
 下一篇整理 H5 SDK。
 

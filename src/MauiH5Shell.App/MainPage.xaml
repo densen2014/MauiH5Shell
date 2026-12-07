@@ -14,6 +14,7 @@
                 <Button x:Name="StopSpeechButton" Text="Stop" Clicked="OnStopSpeechClicked" IsEnabled="False" />
                 <Button x:Name="ReminderButton" Text="Reminder" Clicked="OnReminderClicked" />
                 <Button x:Name="PrinterButton" Text="Network printer" Clicked="OnPrinterClicked" />
+                <Button x:Name="BlePrinterButton" Text="Bluetooth printer" Clicked="OnBlePrinterClicked" />
             </HorizontalStackLayout>
         </ScrollView>
         <Label x:Name="StatusLabel" Grid.Row="1" Margin="12,0,12,8" IsVisible="False" />

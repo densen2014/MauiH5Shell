@@ -1,0 +1,239 @@
+using System.Globalization;
+#if ANDROID
+using MauiH5Shell.Core.Printing;
+using Plugin.BLE;
+using Plugin.BLE.Abstractions;
+using Plugin.BLE.Abstractions.Contracts;
+#endif
+
+namespace MauiH5Shell.App;
+
+public partial class BlePrinterPage : ContentPage
+{
+    private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    private CancellationTokenSource? operation = null;
+#if ANDROID
+    private readonly List<IDevice> devices = [];
+    private readonly BleChunkWriter writer = new();
+#endif
+
+    public BlePrinterPage()
+    {
+        InitializeComponent();
+        Title = Text("蓝牙打印机", "Impresora Bluetooth", "Bluetooth printer");
+        ScanButton.Text = Text("搜索设备", "Buscar dispositivos", "Scan for devices");
+        DeviceLabel.Text = Text("设备", "Dispositivo", "Device");
+        PrintButton.Text = Text("连接并打印测试小票", "Conectar e imprimir prueba", "Connect and print test receipt");
+        CloseButton.Text = Text("关闭", "Cerrar", "Close");
+#if !ANDROID
+        ScanButton.IsEnabled = false;
+        StatusLabel.Text = Text("此平台暂不支持蓝牙打印。", "La impresión Bluetooth no está disponible en esta plataforma.", "Bluetooth printing is not available on this platform.");
+        StatusLabel.IsVisible = true;
+#endif
+    }
+
+    private async void OnScanClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        if (operation is not null)
+        {
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        operation = cancellation;
+        SetBusy(true);
+        devices.Clear();
+        DevicePicker.Items.Clear();
+        try
+        {
+            if (await Permissions.RequestAsync<BlePermissions>() != PermissionStatus.Granted)
+            {
+                throw new InvalidOperationException("Bluetooth permission was denied.");
+            }
+            if (!CrossBluetoothLE.Current.IsOn)
+            {
+                throw new InvalidOperationException("Bluetooth is unavailable or turned off.");
+            }
+
+            var adapter = CrossBluetoothLE.Current.Adapter;
+            if (adapter.IsScanning)
+            {
+                throw new InvalidOperationException("Another Bluetooth scan is already running.");
+            }
+
+            adapter.ScanTimeout = 8000;
+            await adapter.StartScanningForDevicesAsync(cancellationToken: cancellation.Token);
+            foreach (var device in adapter.DiscoveredDevices)
+            {
+                devices.Add(device);
+                DevicePicker.Items.Add($"{(string.IsNullOrWhiteSpace(device.Name) ? Text("未命名", "Sin nombre", "Unnamed") : device.Name)} ({device.Id})");
+            }
+            StatusLabel.Text = devices.Count == 0
+                ? Text("未找到设备。", "No se encontraron dispositivos.", "No devices found.")
+                : Text("请选择设备。", "Seleccione un dispositivo.", "Select a device.");
+            StatusLabel.IsVisible = true;
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            StatusLabel.Text = Text("搜索失败，请检查蓝牙和权限后重试。", "Error de búsqueda. Compruebe Bluetooth y los permisos.", "Scan failed. Check Bluetooth and permissions.");
+            StatusLabel.IsVisible = true;
+        }
+        finally
+        {
+            operation = null;
+            SetBusy(false);
+        }
+#endif
+    }
+
+    private async void OnPrintClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        if (operation is not null || DevicePicker.SelectedIndex < 0 || DevicePicker.SelectedIndex >= devices.Count)
+        {
+            await DisplayAlertAsync(Title, Text("请先选择设备。", "Seleccione un dispositivo.", "Select a device first."), "OK");
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        operation = cancellation;
+        SetBusy(true);
+        var device = devices[DevicePicker.SelectedIndex];
+        var adapter = CrossBluetoothLE.Current.Adapter;
+        var connected = false;
+        try
+        {
+            await adapter.ConnectToDeviceAsync(device, cancellationToken: cancellation.Token);
+            connected = true;
+            var candidates = new List<ICharacteristic>();
+            foreach (var service in await device.GetServicesAsync(cancellation.Token))
+            {
+                foreach (var characteristic in await service.GetCharacteristicsAsync(cancellation.Token))
+                {
+                    if ((characteristic.Properties & CharacteristicPropertyType.Write) != 0)
+                    {
+                        candidates.Add(characteristic);
+                    }
+                }
+            }
+            if (candidates.Count == 0)
+            {
+                throw new InvalidOperationException("No write-with-response characteristic was found.");
+            }
+
+            var choices = candidates.Select(c => $"{c.Service.Id} / {c.Id}").ToArray();
+            var selection = await DisplayActionSheetAsync(
+                Text("选择打印机写入特征", "Seleccione la característica de impresión", "Select the printer write characteristic"),
+                Text("取消", "Cancelar", "Cancel"), null, choices);
+            var index = Array.IndexOf(choices, selection);
+            if (index < 0)
+            {
+                return;
+            }
+            cancellation.Token.ThrowIfCancellationRequested();
+            var confirmed = await DisplayAlertAsync(Title,
+                Text("确认向所选特征发送测试小票？", "¿Enviar una prueba a la característica seleccionada?", "Send a test receipt to the selected characteristic?"),
+                Text("发送", "Enviar", "Send"), Text("取消", "Cancelar", "Cancel"));
+            if (!confirmed)
+            {
+                return;
+            }
+            cancellation.Token.ThrowIfCancellationRequested();
+            var characteristicToWrite = candidates[index];
+            characteristicToWrite.WriteType = CharacteristicWriteType.WithResponse;
+            var bytes = new EscPosReceipt().Align(ReceiptAlignment.Center).Line("TEST RECEIPT").Feed(3).ToArray();
+            await writer.SendAsync(bytes, 20, async (chunk, token) =>
+            {
+                var result = await MainThread.InvokeOnMainThreadAsync(() => characteristicToWrite.WriteAsync(chunk.ToArray(), token));
+                if (result != 0)
+                {
+                    throw new InvalidOperationException($"Bluetooth write failed: {result}.");
+                }
+            }, cancellation.Token);
+            await DisplayAlertAsync(Title, Text("数据已发送，请检查打印机。", "Datos enviados. Compruebe la impresora.", "Data sent. Check the printer."), "OK");
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(Title, Text("连接或发送失败；请检查打印机后再重试。", "Error de conexión o envío; compruebe la impresora antes de reintentar.", "Connection or send failed; check the printer before retrying."), "OK");
+        }
+        finally
+        {
+            if (connected)
+            {
+                try
+                {
+                    await adapter.DisconnectDeviceAsync(device);
+                }
+                catch (Exception exception)
+                {
+                    System.Diagnostics.Debug.WriteLine(exception);
+                    await DisplayAlertAsync(Title, Text("蓝牙断开失败。", "No se pudo desconectar Bluetooth.", "Could not disconnect Bluetooth."), "OK");
+                }
+            }
+            operation = null;
+            SetBusy(false);
+        }
+#endif
+    }
+
+    private async void OnCloseClicked(object? sender, EventArgs e)
+    {
+        if (operation is not null)
+        {
+            return;
+        }
+        try
+        {
+            await Navigation.PopModalAsync();
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(Title, Text("无法关闭页面。", "No se pudo cerrar la página.", "Could not close the page."), "OK");
+        }
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        return operation is not null || base.OnBackButtonPressed();
+    }
+
+    protected override void OnDisappearing()
+    {
+        operation?.Cancel();
+        base.OnDisappearing();
+    }
+
+    private void SetBusy(bool busy)
+    {
+#if ANDROID
+        ScanButton.IsEnabled = !busy;
+        PrintButton.IsEnabled = !busy && devices.Count > 0;
+#endif
+        CloseButton.IsEnabled = !busy;
+        DevicePicker.IsEnabled = !busy;
+    }
+
+    private string Text(string chinese, string spanish, string english)
+    {
+        return language switch
+        {
+            "zh" => chinese,
+            "es" => spanish,
+            _ => english
+        };
+    }
+
+#if ANDROID
+    private sealed class BlePermissions : Permissions.BasePlatformPermission
+    {
+        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
+            OperatingSystem.IsAndroidVersionAtLeast(31)
+                ? [(Android.Manifest.Permission.BluetoothScan, true), (Android.Manifest.Permission.BluetoothConnect, true)]
+                : [(Android.Manifest.Permission.AccessFineLocation, true)];
+    }
+#endif
+}
