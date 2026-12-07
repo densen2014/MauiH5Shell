@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { ShellClient } from "./shell-sdk.mjs";
 
 class FakeChannel {
@@ -283,4 +284,33 @@ test("rejects malformed calls and unavailable ID generation", async () => {
   await assert.rejects(client.call("getapis", { timeoutMs: 2147483648 }), { code: "invalid_request" });
   await assert.rejects(client.call("getapis"), { code: "unavailable" });
   client.dispose();
+});
+
+test("complete course examples match their source files", async () => {
+  const examples = [
+    ["05-secure-native-bridge.md", "csharp", "src/MauiH5Shell.Core/Bridge/NativeProtocol.cs"],
+    ["06-device-info.md", "csharp", "src/MauiH5Shell.Core/Bridge/BridgeNavigationState.cs"],
+    ["06-device-info.md", "csharp", "src/MauiH5Shell.App/NativeDeviceBridge.cs"],
+    ["07-barcode-scanning.md", "csharp", "src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs"],
+    ["07-barcode-scanning.md", "csharp", "src/MauiH5Shell.Core/Scanning/ScanInput.cs"],
+    ["08-text-to-speech.md", "csharp", "src/MauiH5Shell.Core/Bridge/BridgeChallengeStore.cs"],
+    ["09-local-reminders.md", "csharp", "src/MauiH5Shell.Core/Reminders/ReminderValidation.cs"],
+    ["09-local-reminders.md", "csharp", "src/MauiH5Shell.Core/Reminders/ReminderIds.cs"],
+    ["09-local-reminders.md", "csharp", "src/MauiH5Shell.App/ReminderScheduler.cs"],
+    ["10-escpos-basics.md", "csharp", "src/MauiH5Shell.Core/Printing/EscPosReceipt.cs"],
+    ["10-escpos-basics.md", "csharp", "src/MauiH5Shell.Core/Printing/MonochromeRaster.cs"],
+    ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/PrintableReceipt.cs"],
+    ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/TcpReceiptPrinter.cs"],
+    ["12-bluetooth-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/BleChunkWriter.cs"],
+    ["13-web-sdk-and-demo.md", "javascript", "web/shell-sdk/shell-sdk.mjs"],
+    ["16-device-extensions.md", "csharp", "src/MauiH5Shell.Core/Scanning/ScanInput.cs"]
+  ];
+  const root = new URL("../../", import.meta.url);
+  const normalize = text => text.replace(/^\uFEFF/, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).join("\n");
+  for (const [articleName, language, sourcePath] of examples) {
+    const article = await readFile(new URL(`docs/blog/${articleName}`, root), "utf8");
+    const source = normalize(await readFile(new URL(sourcePath, root), "utf8"));
+    const blocks = [...article.matchAll(new RegExp("```" + language + "\\s*\\r?\\n([\\s\\S]*?)\\r?\\n```", "g"))];
+    assert.ok(blocks.some(block => normalize(block[1]) === source), `${articleName} does not contain ${sourcePath}`);
+  }
 });
