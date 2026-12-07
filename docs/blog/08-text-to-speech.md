@@ -62,6 +62,57 @@ if (capabilities.features.includes("tts")) {
 
 为了避免同源页面导航后排队的旧请求触发朗读，SDK 为每次朗读生成随机会话标识。原生端生成一次性随机挑战并发回网页，只有仍持有原请求和会话标识的 SDK 才确认挑战；原生端绑定导航代次、校验时限并只接受一次确认。导航开始时清除挑战、取消正在进行的网页朗读，也不向新页面发送旧结果。这些检查并不能防止受信站点本身的 XSS；网页应避免朗读敏感内容，并自行限制调用频率。
 
+`BridgeChallengeStore.cs` 的完整实现如下，扫码和提醒也复用它：
+
+```csharp
+using System.Security.Cryptography;
+
+namespace MauiH5Shell.Core.Bridge;
+
+public sealed class BridgeChallengeStore
+{
+    private const int MaximumPending = 32;
+    private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(15);
+    private readonly Dictionary<string, Challenge> pending = new(StringComparer.Ordinal);
+
+    public string Create(NativeRequest request, long navigationGeneration, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        foreach (var key in pending.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key).ToArray())
+        {
+            pending.Remove(key);
+        }
+        if (pending.Count >= MaximumPending)
+        {
+            throw new InvalidOperationException("Too many pending native requests.");
+        }
+
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        pending.Add(token, new Challenge(request, navigationGeneration, now + Lifetime));
+        return token;
+    }
+
+    public NativeRequest? Consume(string token, string requestId, long navigationGeneration, DateTimeOffset now)
+    {
+        if (!pending.Remove(token, out var challenge))
+        {
+            return null;
+        }
+        return challenge.NavigationGeneration == navigationGeneration &&
+            challenge.ExpiresAt > now &&
+            string.Equals(challenge.Request.RequestId, requestId, StringComparison.Ordinal)
+                ? challenge.Request
+                : null;
+    }
+
+    public void Clear() => pending.Clear();
+
+    private sealed record Challenge(NativeRequest Request, long NavigationGeneration, DateTimeOffset ExpiresAt);
+}
+```
+
+挑战仓库由各平台桥在 UI 线程使用；它不是跨线程共享的并发集合。平台桥还要验证消息来源并在使用结果时重新检查导航状态，仅复制这一类不足以完成授权。
+
 `web/demo/speech.html` 展示能力检查和调用。SDK 默认 15 秒超时，较长朗读示例显式使用 120 秒；超时并不保证系统语音已停止。Android 和 Apple 分别通过框架绑定的消息回复通道传递挑战及结果。
 
 ## 4. 验证
