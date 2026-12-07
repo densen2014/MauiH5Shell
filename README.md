@@ -9,16 +9,19 @@
 
 ## 按章节获取代码
 
-课程快照分支名为 `course/chapter-01` 至 `course/chapter-16`。它们按顺序形成一条历史：每个分支包含上一章的代码，并增加一个该章节的提交。切换前请先保存自己的修改：
+课程快照分支名为 `course/chapter-01` 至 `course/chapter-16`。它们按顺序形成一条历史：每个分支包含上一章的代码，并增加一个该章节的提交。远程 `main` 从课程起点开始，按博客进度每天合并一个章节。例如第一天：
 
 ```powershell
 git fetch origin
-git switch --track origin/course/chapter-01
-# 完成第一章后，例如切换到第二章
-git switch --track origin/course/chapter-02
+git switch main
+git pull --ff-only origin main
+git merge --ff-only origin/course/chapter-01
+git push origin main
 ```
 
-切换已在本地创建过的分支时，使用 `git switch course/chapter-02`。需要最新完整样例时，切换到 `course/chapter-16`。这些分支不改变 `main` 的原有历史。
+第二天同样先更新 `main`，再依次合并 `origin/course/chapter-02`，后续章节以此类推。`--ff-only` 要求主线仍处于上一章节；如果主线上有其他提交，先检查差异，不要强制推送。可在 GitHub 上以 `main` 为目标建立当天的拉取请求；若通过合并提交而不是快进合并，后续可继续按顺序创建拉取请求，但本地的 `--ff-only` 命令不再适用。样机只需在当天合并后拉取 `main`，或单独检出某个章节分支进行预览。切换或拉取前请先保存自己的修改。
+
+当前开发工作区的本地 `main` 保留了原有完整历史，不能直接用上面的快进命令当作课程起点；请在新克隆中操作，或先核对本地和远程分支状态。
 
 前 15 个分支重现各章原始教学节点；它们的文章和代码是当时的版本，**不包含后续增强**。第 16 章分支收录最新代码和完整修订文章，因此除了键盘扫码枪，还集中包含后续跨平台桥接、H5 能力和打印等完善，变更比单篇大。不能把最新文章里的所有功能当作前面节点已实现。各设备能力和商店发布仍需在目标环境验证，见[系列总序](docs/blog/00-foreword.md)。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
