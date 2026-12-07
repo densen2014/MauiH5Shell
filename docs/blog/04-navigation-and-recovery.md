@@ -11,6 +11,26 @@
 在核心项目中增加 `WebAddress.TryParseHttps`。它要求绝对 HTTPS 地址、非空主机，且不允许在 URL 中包含用户名或密码。地址无效时，设置页面明确提示，不保存、不导航。
 
 ```csharp
+public static bool TryParseHttps(string? value, out Uri? address)
+{
+    address = null;
+    if (string.IsNullOrWhiteSpace(value)
+        || !Uri.TryCreate(value.Trim(), UriKind.Absolute, out var candidate)
+        || candidate.Scheme != Uri.UriSchemeHttps
+        || string.IsNullOrEmpty(candidate.Host)
+        || !string.IsNullOrEmpty(candidate.UserInfo))
+    {
+        return false;
+    }
+
+    address = candidate;
+    return true;
+}
+```
+
+调用方在输入无效时保留当前设置：
+
+```csharp
 if (!WebAddress.TryParseHttps(value, out var address))
 {
     // 显示输入错误，不改变当前首页
