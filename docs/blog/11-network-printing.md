@@ -2,7 +2,7 @@
 
 上一篇得到 ESC/POS 字节，这一篇把测试小票交给 TCP 网络连接。JovenUno 有网络打印路径；FichUp 的 `print://` 则是调用本地 HTTP(S) API，两者并不是同一种协议。
 
-本章在 Windows 和 Android 原生界面开放测试打印，用户自己输入目标并确认；网页不能指定内网地址或发送打印任务。
+本章在 Windows 和 Android 原生界面开放文本小票打印，用户自己输入目标和内容并确认；网页不能指定内网地址或发送打印任务。
 
 ## 1. 验证目标和任务
 
@@ -42,7 +42,16 @@ finally
 
 ## 3. 原生测试页面
 
-主页“网络打印机”打开 `NetworkPrinterPage`，输入 IP 与端口，点击“打印测试小票”，确认目标后发送 ASCII 测试票。页面没有记住地址，也不会在打开时打印；不支持的系统明确显示不可用。
+主页“网络打印机”打开 `NetworkPrinterPage`，输入 IP、端口和内容，点击“打印小票”，确认目标后发送。页面默认填入 `TEST RECEIPT`，但可以修改；不会记住地址，也不会在打开时打印。不支持的系统明确显示不可用。
+
+页面使用共享的 `PrintableReceipt` 把多行可打印 ASCII 转为 ESC/POS，拒绝控制字符、中文及超过 4096 字符的文本：
+
+```csharp
+byte[] bytes = PrintableReceipt.Build("ORDER 123\nITEM A  2.00\nTOTAL   2.00");
+await printer.SendAsync(address, port, bytes, cancellationToken);
+```
+
+不要把网页原文直接当作打印机指令。此处尚不支持中文渲染；若需要中文，必须针对设备字库和编码实现，或先把文字渲染成位图。发送期间页面禁止重复操作，失败不自动重试。
 
 Android 清单声明 `ACCESS_LOCAL_NETWORK`。对于目标为 API 37 的应用，在 Android 17 及以上，用户确认发送后请求局域网运行时权限；拒绝时提示并停止发送。更早系统不请求这一新权限。具体策略参见 [Android 局域网权限文档](https://developer.android.com/privacy-and-security/local-network-permission)。
 

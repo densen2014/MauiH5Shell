@@ -8,6 +8,7 @@ public partial class NetworkPrinterPage : ContentPage
 {
     private static readonly TcpReceiptPrinter Printer = new();
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    private bool printing;
 
     public NetworkPrinterPage()
     {
@@ -15,7 +16,8 @@ public partial class NetworkPrinterPage : ContentPage
         Title = Text("网络打印机", "Impresora de red", "Network printer");
         AddressLabel.Text = Text("局域网 IPv4 地址", "Dirección IPv4 local", "Local IPv4 address");
         PortLabel.Text = Text("端口", "Puerto", "Port");
-        PrintButton.Text = Text("打印测试小票", "Imprimir prueba", "Print test receipt");
+        ReceiptLabel.Text = Text("小票内容（可打印 ASCII）", "Texto del recibo (ASCII imprimible)", "Receipt text (printable ASCII)");
+        PrintButton.Text = Text("打印小票", "Imprimir recibo", "Print receipt");
         CloseButton.Text = Text("关闭", "Cerrar", "Close");
 #if !WINDOWS && !ANDROID
         PrintButton.IsEnabled = false;
@@ -26,6 +28,10 @@ public partial class NetworkPrinterPage : ContentPage
 
     private async void OnPrintClicked(object? sender, EventArgs e)
     {
+        if (printing)
+        {
+            return;
+        }
         if (!IPAddress.TryParse(AddressEntry.Text, out var address) ||
             !TcpReceiptPrinter.IsLocalAddress(address) ||
             !int.TryParse(PortEntry.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) ||
@@ -35,12 +41,26 @@ public partial class NetworkPrinterPage : ContentPage
             return;
         }
 
+        byte[] bytes;
+        try
+        {
+            bytes = PrintableReceipt.Build(ReceiptEditor.Text);
+        }
+        catch (ArgumentException)
+        {
+            await DisplayAlertAsync(Title, Text("请输入不超过 4096 字符的可打印 ASCII 内容。", "Introduzca hasta 4096 caracteres ASCII imprimibles.", "Enter up to 4096 printable ASCII characters."), "OK");
+            return;
+        }
+
+        printing = true;
         PrintButton.IsEnabled = false;
+        CloseButton.IsEnabled = false;
+        ReceiptEditor.IsEnabled = false;
         try
         {
             var confirmed = await DisplayAlertAsync(
                 Title,
-                Text($"向 {address}:{port} 发送测试小票？", $"¿Enviar una prueba a {address}:{port}?", $"Send a test receipt to {address}:{port}?"),
+                Text($"向 {address}:{port} 发送小票？", $"¿Enviar el recibo a {address}:{port}?", $"Send the receipt to {address}:{port}?"),
                 Text("发送", "Enviar", "Send"),
                 Text("取消", "Cancelar", "Cancel"));
             if (!confirmed)
@@ -56,11 +76,6 @@ public partial class NetworkPrinterPage : ContentPage
                 return;
             }
 #endif
-            var bytes = new EscPosReceipt()
-                .Align(ReceiptAlignment.Center)
-                .Line("TEST RECEIPT")
-                .Feed(3)
-                .ToArray();
             await Printer.SendAsync(address, port, bytes);
             await DisplayAlertAsync(Title, Text("数据已发送，请检查打印机。", "Datos enviados. Compruebe la impresora.", "Data sent. Check the printer."), "OK");
         }
@@ -71,6 +86,9 @@ public partial class NetworkPrinterPage : ContentPage
         }
         finally
         {
+            printing = false;
+            CloseButton.IsEnabled = true;
+            ReceiptEditor.IsEnabled = true;
 #if WINDOWS || ANDROID
             PrintButton.IsEnabled = true;
 #endif
@@ -79,6 +97,10 @@ public partial class NetworkPrinterPage : ContentPage
 
     private async void OnCloseClicked(object? sender, EventArgs e)
     {
+        if (printing)
+        {
+            return;
+        }
         try
         {
             await Navigation.PopModalAsync();
@@ -88,6 +110,11 @@ public partial class NetworkPrinterPage : ContentPage
             System.Diagnostics.Debug.WriteLine(exception);
             await DisplayAlertAsync(Title, Text("无法关闭页面。", "No se pudo cerrar la página.", "Could not close the page."), "OK");
         }
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        return printing || base.OnBackButtonPressed();
     }
 
     private string Text(string chinese, string spanish, string english)
