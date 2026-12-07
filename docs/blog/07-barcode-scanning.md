@@ -23,14 +23,27 @@ Android 清单声明 `CAMERA`，并将相机硬件标为非必需，让没有相
 
 ## 2. 创建页面
 
-新增 `BarcodeScannerPage.xaml`，将插件的 `CameraView` 放入页面：
+新增 `BarcodeScannerPage.xaml`，将插件的 `CameraView`、状态、手工输入和关闭按钮放入页面：
 
 ```xml
-<scanner:CameraView x:Name="CameraView"
-                    OnDetectionFinished="OnDetectionFinished" />
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
+             x:Class="MauiH5Shell.App.BarcodeScannerPage"
+             Title="Scan">
+    <Grid RowDefinitions="*,Auto,Auto,Auto" Padding="12" RowSpacing="8">
+        <scanner:CameraView x:Name="CameraView"
+                            OnDetectionFinished="OnDetectionFinished" />
+        <Label x:Name="StatusLabel" Grid.Row="1" Text="Point the camera at a barcode." />
+        <Entry x:Name="KeyboardInput" Grid.Row="2" Placeholder="Barcode or keyboard scanner input"
+               ReturnType="Done" Completed="OnKeyboardInputCompleted" />
+        <Button x:Name="CancelButton" Grid.Row="3" Text="Close" Clicked="OnCancelClicked" />
+    </Grid>
+</ContentPage>
 ```
 
-页面还有状态提示和关闭按钮。主页的“扫码”按钮通过 `Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()))` 打开它。界面文字按中文、西班牙文和英文显示。第十六篇在这一页面增加键盘模拟扫码枪输入。
+主页的“扫码”按钮通过 `Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()))` 打开它。界面文字按中文、西班牙文和英文显示。第十六篇进一步介绍键盘模拟扫码枪输入。页面完整代码见仓库中的 `src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs`。
 
 ## 3. 按需请求权限并管理相机
 
