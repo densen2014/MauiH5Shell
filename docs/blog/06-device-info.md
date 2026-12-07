@@ -44,6 +44,48 @@ private void OnBridgeNavigationCompleted(
 
 `BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时再次核对来源及当前页面；`InvalidateBridgeRequests` 同时使旧会话挑战失效并请求取消网页朗读。仅检查同源和导航状态不能证明排队消息属于同源的新旧文档中哪一个，因此扫码、朗读和提醒还使用后续章节介绍的会话挑战。
 
+`BridgeNavigationState.cs` 完整代码：
+
+```csharp
+namespace MauiH5Shell.Core.Bridge;
+
+public sealed class BridgeNavigationState
+{
+    private ulong currentNavigationId;
+    private bool ready;
+    private bool hasNavigation;
+
+    public void Start(ulong navigationId)
+    {
+        currentNavigationId = navigationId;
+        hasNavigation = true;
+        ready = false;
+    }
+
+    public void Complete(ulong navigationId, bool succeeded, string? currentPage, string? configuredHome)
+    {
+        if (hasNavigation && navigationId == currentNavigationId)
+        {
+            ready = succeeded && TrustedOrigin.Matches(currentPage, configuredHome);
+        }
+    }
+
+    public void Reset()
+    {
+        currentNavigationId = 0;
+        hasNavigation = false;
+        ready = false;
+    }
+
+    public bool CanReceive(string? source, string? currentPage, string? configuredHome)
+    {
+        return ready &&
+            TrustedOrigin.Matches(source, configuredHome) &&
+            TrustedOrigin.Matches(currentPage, configuredHome);
+    }
+}
+```
+
 Android 使用 AndroidX WebKit 的 `AddWebMessageListener` 注入 `window.MauiH5Shell`。允许来源设置为首页的 HTTPS origin；系统回调提供真实的 `sourceOrigin` 和 `isMainFrame`，只有主框架且来源与当前页面均同源时才处理。结果通过回调提供的 `JavaScriptReplyProxy` 返回发送该请求的框架。首次加载前先注册监听，首页设置改变后先更新监听规则，再加载新首页。系统 WebView 不支持 `WEB_MESSAGE_LISTENER` 时显示通道不可用，不能退回未经来源验证的 JavaScript 接口。
 
 Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并直接回复发起调用的 JavaScript Promise。注册在页面内容世界，回调检查 `FrameInfo.MainFrame`、系统提供的 `SecurityOrigin`、当前 WebView 及首页来源；处理器替换时移除旧注册。低敏感设备信息不依赖网页提供的来源字符串。异步能力仍须额外验证请求与当前文档生命周期、授权及取消，不能仅凭同源检查。
@@ -63,6 +105,50 @@ new
 ```
 
 `osVersion` 与 `appVersion` 含义不同。这里不采集设备唯一标识，也不申请额外权限。原生端用 `NativeResult.ToJson()` 序列化后调用 `PostWebMessageAsJson`，不拼接执行 JavaScript；失败时以 `ok: false` 返回通用错误。
+
+下面是 `NativeDeviceBridge.cs` 的完整处理器；平台传入自己的能力集合，因此不会把不支持的功能写进结果：
+
+```csharp
+using MauiH5Shell.Core.Bridge;
+
+namespace MauiH5Shell.App;
+
+internal static class NativeDeviceBridge
+{
+    internal static readonly IReadOnlySet<string> SupportedProtocols =
+        new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo" };
+
+    internal static NativeResult Handle(NativeRequest request, IReadOnlySet<string>? supportedProtocols = null)
+    {
+        try
+        {
+            object data = request.Protocol switch
+            {
+                "getapis" => new
+                {
+                    protocolVersion = 1,
+                    platform = DeviceInfo.Current.Platform.ToString(),
+                    features = (supportedProtocols ?? SupportedProtocols).OrderBy(name => name).ToArray()
+                },
+                "deviceinfo" => new
+                {
+                    platform = DeviceInfo.Current.Platform.ToString(),
+                    osVersion = DeviceInfo.Current.VersionString,
+                    appVersion = AppInfo.Current.VersionString,
+                    appBuild = AppInfo.Current.BuildString
+                },
+                _ => throw new InvalidOperationException("Unsupported native protocol.")
+            };
+            return new NativeResult(request.Protocol, request.RequestId, true, data, null);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            return new NativeResult(request.Protocol, request.RequestId, false, null, "Native operation failed.");
+        }
+    }
+}
+```
 
 ## 4. 运行演示
 
