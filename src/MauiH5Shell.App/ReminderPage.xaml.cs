@@ -12,7 +12,6 @@ public partial class ReminderPage : ContentPage
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
     private bool busy;
 #if ANDROID || IOS
-    private static readonly SemaphoreSlim Gate = new(1, 1);
     private readonly List<NotificationRequest> pending = [];
 #endif
 
@@ -64,41 +63,18 @@ public partial class ReminderPage : ContentPage
         try
         {
 #if ANDROID || IOS
-            await Gate.WaitAsync();
-            try
-            {
-                var service = LocalNotificationCenter.Current;
-                if (!await service.AreNotificationsEnabled() && !await service.RequestNotificationPermission())
-                {
-                    await DisplayAlertAsync(Title, Text("通知权限未授予。", "No se ha concedido permiso para notificaciones.", "Notification permission was not granted."), "OK");
-                    return;
-                }
-
-                var scheduled = await service.GetPendingNotificationList();
-                var delivered = await service.GetDeliveredNotificationList();
-                var id = ReminderIds.Allocate(scheduled.Concat(delivered).Select(item => item.NotificationId));
-                submitted = await service.Show(new NotificationRequest
-                {
-                    NotificationId = id,
-                    Title = Title,
-                    Description = message,
-                    Schedule = new NotificationRequestSchedule { NotifyTime = notifyTime }
-                });
-                if (!submitted)
-                {
-                    throw new InvalidOperationException("The notification scheduler rejected the request.");
-                }
-            }
-            finally
-            {
-                Gate.Release();
-            }
+            await ReminderScheduler.ScheduleAsync(Title, message!, notifyTime, () => true);
+            submitted = true;
 
             MessageEntry.Text = string.Empty;
             await DisplayAlertAsync(Title, Text("提醒已提交系统。", "Recordatorio enviado al sistema.", "Reminder submitted to the system."), "OK");
 #else
             await ShowUnsupportedAsync();
 #endif
+        }
+        catch (PermissionException)
+        {
+            await DisplayAlertAsync(Title, Text("通知权限未授予。", "No se ha concedido permiso para notificaciones.", "Notification permission was not granted."), "OK");
         }
         catch (Exception exception)
         {
@@ -132,7 +108,7 @@ public partial class ReminderPage : ContentPage
         SetBusy(true);
         try
         {
-            await Gate.WaitAsync();
+            await ReminderScheduler.Gate.WaitAsync();
             try
             {
                 var service = LocalNotificationCenter.Current;
@@ -148,7 +124,7 @@ public partial class ReminderPage : ContentPage
             }
             finally
             {
-                Gate.Release();
+                ReminderScheduler.Gate.Release();
             }
             await DisplayAlertAsync(Title, Text("取消请求已提交。", "Solicitud de cancelación enviada.", "Cancellation submitted."), "OK");
         }
@@ -182,7 +158,7 @@ public partial class ReminderPage : ContentPage
         try
         {
 #if ANDROID || IOS
-            await Gate.WaitAsync();
+            await ReminderScheduler.Gate.WaitAsync();
             try
             {
                 var requests = await LocalNotificationCenter.Current.GetPendingNotificationList();
@@ -199,7 +175,7 @@ public partial class ReminderPage : ContentPage
             }
             finally
             {
-                Gate.Release();
+                ReminderScheduler.Gate.Release();
             }
 #else
             await ShowUnsupportedAsync();

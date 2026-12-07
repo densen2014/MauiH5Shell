@@ -5,7 +5,7 @@
 ## 当前状态
 
 目前已有基础 WebView 页面、首页地址设置、HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。
-已增加 FichUp 风格的协议解析和结果模型，并为 Windows、Android、iOS 和 Mac Catalyst 实现消息通道，支持 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android 需要支持 Web Message Listener 的系统 WebView。H5 朗读与扫码使用文档会话挑战；提醒和打印尚未向 H5 开放。原生界面提供相机及键盘输入扫码、朗读和 Android/iOS 多条一次性提醒；ESC/POS 核心支持 ASCII 文本、内置二维码、RGBA 转黑白点阵及栅格图像命令，Windows 和 Android 原生界面可向用户确认的本地 IPv4 目标发送测试票。Android 原生界面可选择 BLE 设备及带响应写入特征并发送测试票；不支持蓝牙经典或仅无响应写入的设备。示例不适合生产使用。
+已增加 FichUp 风格的协议解析和结果模型，并为 Windows、Android、iOS 和 Mac Catalyst 实现消息通道，支持 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android 需要支持 Web Message Listener 的系统 WebView。Android/iOS 还支持经用户确认的 H5 一次性提醒。H5 朗读、扫码和提醒使用文档会话挑战；打印尚未向 H5 开放。原生界面提供相机及键盘输入扫码、朗读和 Android/iOS 多条一次性提醒；ESC/POS 核心支持 ASCII 文本、内置二维码、RGBA 转黑白点阵及栅格图像命令，Windows 和 Android 原生界面可向用户确认的本地 IPv4 目标发送测试票。Android 原生界面可选择 BLE 设备及带响应写入特征并发送测试票；不支持蓝牙经典或仅无响应写入的设备。示例不适合生产使用。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
@@ -14,7 +14,7 @@
 - `src/MauiH5Shell.Core`：协议模型、解析规则和其他平台无关的逻辑。
 - `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，覆盖 HTTPS 地址校验和协议解析。
 - `web/shell-sdk`：Windows WebView2、Android WebKit 和 Apple WebKit 消息通道 SDK 与 Node.js 测试。
-- `web/demo`：设备信息、朗读和扫码演示页，需要部署在已配置的 HTTPS 首页同源站点。
+- `web/demo`：设备信息、朗读、扫码和提醒演示页，需要部署在已配置的 HTTPS 首页同源站点。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
 - `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。各章介绍现有实现，也说明尚待实现及发布前需要补充的部分。
 - `.github/workflows`：核心库和 H5 SDK 自动化测试；尚未配置应用构建及签名发布。

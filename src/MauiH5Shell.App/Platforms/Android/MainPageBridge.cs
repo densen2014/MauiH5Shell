@@ -68,7 +68,7 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol is "tts" or "scan" or "bridgeack")
+            if (request!.Protocol is "tts" or "scan" or "reminder" or "bridgeack")
             {
                 owner.HandleMobileOperation(request, replyProxy.PostMessage, () =>
                     owner.androidBridgeView == view && TrustedOrigin.Matches(view.Url, owner.homeUrl));

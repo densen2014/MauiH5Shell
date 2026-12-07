@@ -3,13 +3,22 @@ using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
 using MauiH5Shell.Core.Scanning;
 using MauiH5Shell.Core.Speech;
+#if ANDROID || IOS
+using MauiH5Shell.Core.Reminders;
+#endif
 
 namespace MauiH5Shell.App;
 
 public partial class MainPage
 {
+#if ANDROID || IOS
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "bridgeack" };
+    private bool reminderPromptActive;
+#else
     private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan" };
     private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack" };
+#endif
     private readonly BridgeChallengeStore mobileChallenges = new();
     private long mobileGeneration;
     private CancellationTokenSource? mobileSpeechCancellation;
@@ -23,7 +32,7 @@ public partial class MainPage
 
     private void HandleMobileOperation(NativeRequest request, Action<string> reply, Func<bool> isTrusted)
     {
-        if (request.Protocol is "tts" or "scan")
+        if (request.Protocol is "tts" or "scan" or "reminder")
         {
             if (request.Protocol == "tts" && !BridgeSpeechRequest.IsValid(request))
             {
@@ -35,6 +44,14 @@ public partial class MainPage
                 reply(ScanResult(request, null, "Invalid scan request."));
                 return;
             }
+#if ANDROID || IOS
+            if (request.Protocol == "reminder" &&
+                !BridgeReminderRequest.TryParse(request, DateTimeOffset.Now, TimeZoneInfo.Local, out _))
+            {
+                reply(ReminderResult(request, null, "Invalid reminder request."));
+                return;
+            }
+#endif
             var session = request.Parameters["session"];
 
             try
@@ -52,9 +69,14 @@ public partial class MainPage
             catch (InvalidOperationException exception)
             {
                 System.Diagnostics.Debug.WriteLine(exception);
-                reply(request.Protocol == "scan"
-                    ? ScanResult(request, null, "Too many pending native requests.")
-                    : MobileSpeechResult(request, false, "Too many pending native requests."));
+                reply(request.Protocol switch
+                {
+                    "scan" => ScanResult(request, null, "Too many pending native requests."),
+#if ANDROID || IOS
+                    "reminder" => ReminderResult(request, null, "Too many pending native requests."),
+#endif
+                    _ => MobileSpeechResult(request, false, "Too many pending native requests.")
+                });
             }
             return;
         }
@@ -65,6 +87,13 @@ public partial class MainPage
             reply(new NativeResult("bridgeack", request.RequestId, false, null, "Challenge expired or invalid.").ToJson());
             return;
         }
+#if ANDROID || IOS
+        if (original.Protocol == "reminder")
+        {
+            _ = ScheduleFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
+        }
+        else
+#endif
         if (original.Protocol == "scan")
         {
             _ = ScanFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
@@ -74,6 +103,89 @@ public partial class MainPage
             _ = SpeakFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
         }
     }
+
+#if ANDROID || IOS
+    private async Task ScheduleFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)
+    {
+        string result;
+        if (reminderPromptActive)
+        {
+            result = ReminderResult(request, null, "Reminder request is busy.");
+        }
+        else
+        {
+            reminderPromptActive = true;
+            try
+            {
+                var zone = TimeZoneInfo.Local;
+                if (!BridgeReminderRequest.TryParse(request, DateTimeOffset.Now, zone, out var notifyTime))
+                {
+                    result = ReminderResult(request, null, "Invalid reminder request.");
+                }
+                else
+                {
+                    var message = request.Parameters["message"];
+                    var confirmed = await DisplayAlertAsync(
+                        Text("添加提醒", "Añadir recordatorio", "Add reminder"),
+                        $"{request.Parameters["time"]}\n{message}",
+                        Text("添加", "Añadir", "Add"),
+                        Text("取消", "Cancelar", "Cancel"));
+                    if (!confirmed)
+                    {
+                        result = ReminderResult(request, null, "Reminder cancelled.");
+                    }
+                    else
+                    {
+                        bool MaySubmit() => generation == mobileGeneration && isTrusted() &&
+                            BridgeReminderRequest.TryParse(request, DateTimeOffset.Now, TimeZoneInfo.Local, out var currentTime) &&
+                            currentTime == notifyTime;
+                        var title = Text("提醒", "Recordatorio", "Reminder");
+                        var id = await ReminderScheduler.ScheduleAsync(title, message, notifyTime, MaySubmit);
+                        result = ReminderResult(request, new { id, notifyTime }, null);
+                    }
+                }
+            }
+            catch (PermissionException)
+            {
+                result = ReminderResult(request, null, "Notification permission was not granted.");
+            }
+            catch (OperationCanceledException)
+            {
+                result = ReminderResult(request, null, "Reminder request expired.");
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine(exception);
+                result = ReminderResult(request, null, "Could not schedule reminder; check existing reminders before retrying.");
+            }
+            finally
+            {
+                reminderPromptActive = false;
+            }
+        }
+
+        try
+        {
+            reply(generation == mobileGeneration && isTrusted()
+                ? result
+                : new NativeResult("bridgeack", request.RequestId, false, null, "Document changed.").ToJson());
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            if (generation == mobileGeneration)
+            {
+                ShowStatus(Text("无法发送提醒结果。", "No se pudo enviar el resultado.", "Could not deliver the reminder result."));
+            }
+        }
+    }
+
+    private static string ReminderResult(NativeRequest request, object? data, string? error)
+    {
+        request.Parameters.TryGetValue("session", out var session);
+        return JsonSerializer.Serialize(new { protocol = request.Protocol, requestId = request.RequestId, ok = error is null, data, error, session });
+    }
+#endif
 
     private async Task ScanFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)
     {

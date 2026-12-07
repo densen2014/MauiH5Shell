@@ -249,6 +249,24 @@ test("scan works over Apple promise replies", async () => {
   client.dispose();
 });
 
+test("reminders use a session-bound challenge and return the scheduled ID", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "reminder" });
+  const pending = client.call("reminder", {
+    payload: "schedule",
+    parameters: { time: "2030-01-02T09:30", message: "Check machine" }
+  });
+  const url = new URL(channel.messages[0]);
+  const session = url.searchParams.get("session");
+  assert.equal(url.searchParams.get("time"), "2030-01-02T09:30");
+  channel.respond({ type: "bridge-challenge", protocol: "reminder", requestId: "reminder", session, challenge: "F".repeat(64) });
+  assert.equal(channel.messages.length, 2);
+  channel.respond({ protocol: "reminder", requestId: "reminder", session: "old", ok: true, data: { id: 1 }, error: null });
+  channel.respond({ protocol: "reminder", requestId: "reminder", session, ok: true, data: { id: 1000001 }, error: null });
+  assert.deepEqual(await pending, { id: 1000001 });
+  client.dispose();
+});
+
 test("handles transport exceptions without retaining pending requests", async () => {
   const channel = new FakeChannel();
   channel.postMessage = () => { throw new Error("offline"); };

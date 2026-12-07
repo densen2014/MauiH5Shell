@@ -47,7 +47,7 @@ export class ShellClient {
     const names = new Set();
     for (const [key, value] of Object.entries(parameters)) {
       const normalized = key.toLowerCase();
-      if (!key.trim() || normalized === "requestid" || (["tts", "scan"].includes(protocol) && normalized === "session") ||
+      if (!key.trim() || normalized === "requestid" || (["tts", "scan", "reminder"].includes(protocol) && normalized === "session") ||
           names.has(normalized) || typeof value !== "string") {
         return Promise.reject(new NativeBridgeError("invalid_request", "Invalid native request parameter."));
       }
@@ -56,7 +56,7 @@ export class ShellClient {
     }
     query.set("requestId", requestId);
     let session = null;
-    if (["tts", "scan"].includes(protocol)) {
+    if (["tts", "scan", "reminder"].includes(protocol)) {
       try {
         session = globalThis.crypto.randomUUID().replaceAll("-", "");
       } catch {
