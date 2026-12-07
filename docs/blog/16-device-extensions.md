@@ -6,19 +6,37 @@
 
 ## 1. 统一输入模型
 
-`src/MauiH5Shell.Core/Scanning/ScanInput.cs` 保留原始文本和入口：
+`src/MauiH5Shell.Core/Scanning/ScanInput.cs` 保留原始文本和入口，完整实现如下：
 
 ```csharp
+namespace MauiH5Shell.Core.Scanning;
+
 public enum ScanInputSource
 {
     Camera,
     KeyboardOrManual
 }
 
-public sealed record ScanInput(string Value, ScanInputSource Source);
+public sealed record ScanInput(string Value, ScanInputSource Source)
+{
+    public const int MaximumLength = 4096;
+
+    public static bool TryCreate(string? value, ScanInputSource source, out ScanInput? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value) || value.Length > MaximumLength ||
+            source is not (ScanInputSource.Camera or ScanInputSource.KeyboardOrManual))
+        {
+            return false;
+        }
+
+        result = new ScanInput(value, source);
+        return true;
+    }
+}
 ```
 
-完整代码的 `TryCreate` 拒绝空白、超过 4096 字符和非法来源，不裁剪或自动解释文本；条码中的 GS 等分隔符也不应随意删除。
+`TryCreate` 拒绝空白、超过 4096 字符和非法来源，不裁剪或自动解释文本；条码中的 GS 等分隔符也不应随意删除。
 
 ## 2. 接入键盘模拟设备
 
