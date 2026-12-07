@@ -63,6 +63,9 @@
 		<PackageReference Include="BarcodeScanning.Native.Maui" Version="3.0.3" />
 		<PackageReference Include="Plugin.LocalNotification" Version="14.1.1" />
 	</ItemGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PackageReference Include="Xamarin.AndroidX.WebKit" Version="1.15.0.1" />
+	</ItemGroup>
 
 	<ItemGroup>
 	  <ProjectReference Include="..\MauiH5Shell.Core\MauiH5Shell.Core.csproj" />

@@ -7,7 +7,7 @@ export class NativeBridgeError extends Error {
 }
 
 export class ShellClient {
-  constructor({ channel = globalThis.window?.chrome?.webview, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
+  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
       throw new RangeError("timeoutMs must be positive.");
     }
@@ -76,6 +76,13 @@ export class ShellClient {
   }
 
   handleMessage(result) {
+    if (typeof result === "string") {
+      try {
+        result = JSON.parse(result);
+      } catch {
+        return;
+      }
+    }
     if (!result || typeof result !== "object" || typeof result.requestId !== "string" ||
         typeof result.protocol !== "string" || typeof result.ok !== "boolean" ||
         !Object.hasOwn(result, "data") || !Object.hasOwn(result, "error")) {

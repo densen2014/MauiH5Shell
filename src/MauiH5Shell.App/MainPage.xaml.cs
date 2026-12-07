@@ -19,6 +19,8 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 #if WINDOWS
         InitializeWindowsBridge();
+#elif ANDROID
+        InitializeAndroidBridge();
 #endif
 
         switch (language)
@@ -67,7 +69,9 @@ public partial class MainPage : ContentPage
         {
             invalidSavedHome = true;
         }
+#if !ANDROID
         Browser.Source = homeUrl;
+#endif
     }
 
     private void OnBackClicked(object? sender, EventArgs e)
@@ -244,6 +248,9 @@ public partial class MainPage : ContentPage
         homeUrl = address!.AbsoluteUri;
         Preferences.Default.Set(HomePreferenceKey, homeUrl);
         invalidSavedHome = false;
+#if ANDROID
+        RefreshAndroidBridge();
+#endif
         Browser.Source = homeUrl;
     }
 

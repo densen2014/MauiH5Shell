@@ -7,9 +7,6 @@ namespace MauiH5Shell.App;
 
 public partial class MainPage
 {
-    private static readonly IReadOnlySet<string> SupportedProtocols =
-        new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo" };
-
     private WebView2? bridgeView;
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
@@ -114,40 +111,12 @@ public partial class MainPage
             return;
         }
 
-        if (!NativeProtocol.TryParse(value, SupportedProtocols, out var request, out var error))
+        if (!NativeProtocol.TryParse(value, NativeDeviceBridge.SupportedProtocols, out var request, out var error))
         {
             ShowStatus(Text("原生请求无效：", "Solicitud nativa no válida: ", "Invalid native request: ") + error);
             return;
         }
 
-        NativeResult result;
-        try
-        {
-            object data = request!.Protocol switch
-            {
-                "getapis" => new
-                {
-                    protocolVersion = 1,
-                    platform = DeviceInfo.Current.Platform.ToString(),
-                    features = SupportedProtocols.OrderBy(name => name).ToArray()
-                },
-                "deviceinfo" => new
-                {
-                    platform = DeviceInfo.Current.Platform.ToString(),
-                    osVersion = DeviceInfo.Current.VersionString,
-                    appVersion = AppInfo.Current.VersionString,
-                    appBuild = AppInfo.Current.BuildString
-                },
-                _ => throw new InvalidOperationException("Unsupported native protocol.")
-            };
-            result = new NativeResult(request.Protocol, request.RequestId, true, data, null);
-        }
-        catch (Exception exception)
-        {
-            System.Diagnostics.Debug.WriteLine(exception);
-            result = new NativeResult(request!.Protocol, request.RequestId, false, null, "Native operation failed.");
-        }
-
-        sender.PostWebMessageAsJson(result.ToJson());
+        sender.PostWebMessageAsJson(NativeDeviceBridge.Handle(request!).ToJson());
     }
 }

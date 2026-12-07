@@ -1,6 +1,6 @@
 # 第 13 篇：整理 H5 SDK 和演示页面
 
-网页不必在每个按钮里重复生成请求 ID、监听回调和处理超时。本章把 Windows WebView2 消息通道封装为小型 JavaScript 模块，并继续使用 FichUp 风格的协议与结果字段。
+网页不必在每个按钮里重复生成请求 ID、监听回调和处理超时。本章把 Windows WebView2 和 Android WebKit 消息通道封装为小型 JavaScript 模块，并继续使用 FichUp 风格的协议与结果字段。
 
 ## 1. 从页面调用
 
@@ -21,11 +21,11 @@ try {
 }
 ```
 
-目前只有 Windows 实现此消息通道，能力列表只包含 `getapis` 和 `deviceinfo`。普通浏览器或其他平台会得到 `unavailable`；原生界面中的扫码、朗读、提醒及打印并未向网页开放。
+目前 Windows 和支持 Web Message Listener 的 Android WebView 实现此消息通道，能力列表只包含 `getapis` 和 `deviceinfo`。普通浏览器或其他平台会得到 `unavailable`；原生界面中的扫码、朗读、提醒及打印并未向网页开放。
 
 ## 2. 请求和结果如何对应
 
-SDK 生成 `requestId`，对正文和参数编码，记录等待中的 Promise，然后向 `window.chrome.webview.postMessage` 发送字符串。收到 WebView2 消息时验证结果结构、协议和 ID：
+SDK 生成 `requestId`，对正文和参数编码，记录等待中的 Promise，然后向 `window.chrome.webview` 或 `window.MauiH5Shell` 的 `postMessage` 发送字符串。Android 返回 JSON 字符串，Windows 返回 JSON 对象；SDK 统一验证结果结构、协议和 ID：
 
 ```javascript
 const pending = this.pending.get(result.requestId);
@@ -41,7 +41,7 @@ if (result.ok) {
 }
 ```
 
-SDK 还将格式正确的原生结果转发为 `fichup:native-result` DOM 事件，兼容手动监听的页面。与 FichUp 原有实现不同，本项目用 WebView2 消息发送，而非跳转 `location.href`。超时只表示页面未及时收到结果，不能证明具有副作用的原生操作没有发生；不能自动重试打印。
+SDK 还将格式正确的原生结果转发为 `fichup:native-result` DOM 事件，兼容手动监听的页面。与 FichUp 原有实现不同，本项目用平台消息发送，而非跳转 `location.href`。超时只表示页面未及时收到结果，不能证明具有副作用的原生操作没有发生；不能自动重试打印。
 
 ## 3. 清理和错误
 

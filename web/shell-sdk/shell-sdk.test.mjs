@@ -26,6 +26,36 @@ test("matches concurrent out-of-order results and ignores duplicates", async () 
   client.dispose();
 });
 
+test("accepts Android JSON replies and ignores malformed data", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "android" });
+  const pending = client.call("deviceinfo");
+  channel.respond("{invalid");
+  channel.respond(JSON.stringify({ protocol: "deviceinfo", requestId: "android", ok: true, data: { platform: "Android" }, error: null }));
+  assert.deepEqual(await pending, { platform: "Android" });
+  client.dispose();
+});
+
+test("selects the Android channel when WebView2 is unavailable", async () => {
+  const previousWindow = globalThis.window;
+  const channel = new FakeChannel();
+  globalThis.window = { MauiH5Shell: channel, dispatchEvent() {} };
+  try {
+    const client = new ShellClient({ createId: () => "android" });
+    const pending = client.call("getapis");
+    assert.equal(channel.messages[0], "getapis://?requestId=android");
+    channel.respond(JSON.stringify({ protocol: "getapis", requestId: "android", ok: true, data: {}, error: null }));
+    await pending;
+    client.dispose();
+  } finally {
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+});
+
 test("rejects native errors, timeouts, missing bridge, and disposal", async () => {
   const channel = new FakeChannel();
   let id = 0;
