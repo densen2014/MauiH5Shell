@@ -26,18 +26,21 @@ public partial class MainPage : ContentPage
                 RefreshButton.Text = "刷新";
                 HomeButton.Text = "首页";
                 SettingsButton.Text = "设置";
+                ScanButton.Text = "扫码";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
                 RefreshButton.Text = "Actualizar";
                 HomeButton.Text = "Inicio";
                 SettingsButton.Text = "Ajustes";
+                ScanButton.Text = "Escanear";
                 break;
             default:
                 BackButton.Text = "Back";
                 RefreshButton.Text = "Refresh";
                 HomeButton.Text = "Home";
                 SettingsButton.Text = "Settings";
+                ScanButton.Text = "Scan";
                 break;
         }
 
@@ -69,6 +72,27 @@ public partial class MainPage : ContentPage
     private void OnHomeClicked(object? sender, EventArgs e)
     {
         Browser.Source = homeUrl;
+    }
+
+    private async void OnScanClicked(object? sender, EventArgs e)
+    {
+        ScanButton.IsEnabled = false;
+        try
+        {
+            await Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()));
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(
+                Text("扫码失败", "Error de escaneo", "Scanning failed"),
+                Text("无法打开扫码页面。", "No se pudo abrir el escáner.", "Could not open the scanner."),
+                "OK");
+        }
+        finally
+        {
+            ScanButton.IsEnabled = true;
+        }
     }
 
     private async void OnSettingsClicked(object? sender, EventArgs e)

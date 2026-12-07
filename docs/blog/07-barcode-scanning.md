@@ -1,56 +1,73 @@
-# 第 7 篇：让 H5 使用相机扫码
+# 第 7 篇：从原生页面开始扫码
 
-## 扫码不只是打开相机
+扫描商品条码或二维码，是工厂里最常见的设备操作之一。FichUp 使用 `BarcodeScanning.Native.Maui` 打开原生相机页。本篇先把同一个插件接到独立的原生页面，让用户主动打开扫码器；**本章还没有把扫码开放给 H5**。在异步结果与网页文档会话绑定完成之前，不会把识别结果发送给网页。
 
-仓库收货、设备登记、切换业务页面，都可能从一张二维码开始。我们希望 H5 调用一次扫码，原生应用负责显示相机并返回结果。
+## 1. 添加扫码插件
 
-本篇说明接入方案；引入具体扫码库之前，应检查它对 .NET 11、目标平台和许可证的支持。当前项目尚未注册扫码服务。
+在 `src/MauiH5Shell.App/MauiH5Shell.App.csproj` 添加包引用：
 
-## 1. 定义调用结果
+```xml
+<PackageReference Include="BarcodeScanning.Native.Maui" Version="3.0.3" />
+```
 
-建议方法名为 `scanner.scan`，返回文本与码制：
+插件声明 MIT 许可证，使用前仍应检查插件及其传递依赖的许可和平台兼容性。项目构建器中启用：
 
-```json
+```csharp
+using BarcodeScanning;
+
+builder.UseMauiApp<App>()
+    .UseBarcodeScanning();
+```
+
+Android 清单声明 `CAMERA`，并将相机硬件标为非必需，让没有相机的设备仍可安装应用；iOS 和 Mac Catalyst 的 `Info.plist` 说明使用相机的用途，Mac Catalyst entitlement 包含相机权限。Windows 打包清单声明 `webcam` 能力。
+
+## 2. 创建页面
+
+新增 `BarcodeScannerPage.xaml`，将插件的 `CameraView` 放入页面：
+
+```xml
+<scanner:CameraView x:Name="CameraView"
+                    OnDetectionFinished="OnDetectionFinished" />
+```
+
+页面还有状态提示和关闭按钮。主页的“扫码”按钮通过 `Navigation.PushModalAsync(new NavigationPage(new BarcodeScannerPage()))` 打开它。界面文字按中文、西班牙文和英文显示。
+
+## 3. 按需请求权限并管理相机
+
+页面出现后才请求相机权限，获准且页面仍在显示时启动相机；未授权则显示提示。页面离开时关闭相机：
+
+```csharp
+var permission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+if (permission != PermissionStatus.Granted)
 {
-  "version": 1,
-  "requestId": "scan-001",
-  "ok": true,
-  "data": { "value": "ABC-123", "format": "Code128" },
-  "error": null
+    permission = await Permissions.RequestAsync<Permissions.Camera>();
+}
+
+if (active && !closing)
+{
+    if (permission == PermissionStatus.Granted)
+    {
+        CameraView.CameraEnabled = true;
+    }
+    else
+    {
+        StatusLabel.Text = "Camera permission was not granted.";
+    }
 }
 ```
 
-用户主动取消、权限被拒绝、设备没有相机和插件执行失败应分别返回错误码。不能把取消伪装成一次成功扫描。
+`OnDisappearing` 中把 `active` 和 `CameraEnabled` 都设为 `false`。权限对话框结束时页面可能已经关闭，因此不能无条件重新启用相机。
 
-## 2. 权限从使用场景开始
+## 4. 只处理一次识别
 
-用户点击扫码后再请求相机权限。Android 需要清单声明相机权限；iOS 需要在 `Info.plist` 配置 `NSCameraUsageDescription`。文字应说明真实用途，并随应用支持语言准备对应内容。
+摄像头连续识别多帧，同一个条码可能多次到达。页面用 `Interlocked.Exchange(ref detected, 1)` 限制每次页面会话只处理第一个非空结果，切回主线程后停止相机、显示结果并关闭页面。
 
-权限被拒绝时，提示用户如何处理；永久拒绝后可提供打开系统设置的入口。不要在没有相机的设备上反复请求权限。
+这里把扫码文本当作普通输入展示，不自动打开链接，也不自动执行自定义协议。未来向 H5 回传时应区分取消、权限拒绝和错误，并在异步操作完成后验证原请求仍属于当前文档；不能把扫描文本当成可信命令。
 
-## 3. 管理扫码页面生命周期
+## 5. 验证
 
-一次扫码只允许一个活动会话：
+点击主页扫码，分别尝试常见二维码和商品条码、拒绝权限、关闭页面以及没有相机的情况；不同机型支持的码制以插件和设备为准。还应检查返回后台、切回前台及重复识别时的相机释放。Android 构建目前会报告插件传递依赖中的重复原生库打包警告，发布前需检查解析到的依赖和实际设备行为，不能仅凭构建成功认定扫描可用。
 
-1. 校验桥接来源与参数。
-2. 如果已有扫码会话，返回 `busy`。
-3. 请求权限并打开页面。
-4. 检测到有效结果后停止识别，只完成一次请求。
-5. 用户关闭页面或发生错误时释放相机并返回对应结果。
-
-相机每秒可能多次看到同一个码，因此应在接收端原子地结束会话，而不是只依赖界面按钮禁用。多个可见条码的选择规则也要明确，避免将多个结果拼成难以解析的字符串。
-
-## 4. 扫到的内容需要再次校验
-
-扫码得到的只是输入，不应自动视为可信 URL 或系统指令。若使用二维码切换首页，必须单独解析、验证 HTTPS 地址，并在更换前向用户展示目标和请求确认。普通商品码与站点配置码不要混用处理流程。
-
-## 5. 验证清单
-
-- 正常识别二维码和目标条码；检查返回的码制和文本。
-- 拒绝权限、取消操作、无相机、同时发起两次扫码。
-- 光线不足、前后台切换、扫码页关闭后相机资源释放。
-- 在演示 H5 中处理成功和各种错误，不重复处理同一次结果。
-
-如果加入图片识别和手电筒，也要单独检查平台支持。下一篇不用相机，让应用开口说话。
+下一篇接入系统语音。
 
 [返回系列总序](00-foreword.md)
