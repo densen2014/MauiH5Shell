@@ -1,53 +1,62 @@
 # 第 13 篇：整理 H5 SDK 和演示页面
 
-## 不要让每个页面重复造桥
+网页不必在每个按钮里重复生成请求 ID、监听回调和处理超时。本章把 Windows WebView2 消息通道封装为小型 JavaScript 模块，并继续使用 FichUp 风格的协议与结果字段。
 
-如果每个业务页面都手写消息、生成请求 ID、等待回调并处理超时，时间久了就会出现多套不兼容的实现。H5 SDK 的任务是把这些公共细节集中起来。
+## 1. 从页面调用
 
-本篇给出 SDK 的接口与实现思路；在原生桥尚未完成之前，它是设计示例，不应当作当前工程已经提供的接口。
-
-## 1. 页面需要怎样调用
-
-理想情况下，业务代码只关心方法和结果：
+`web/shell-sdk/shell-sdk.mjs` 导出 `ShellClient`。部署时保持它与 `web/demo` 的相对目录结构，使用 HTTPS，服务器须以 JavaScript MIME 类型提供 `.mjs` 文件。
 
 ```javascript
+import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
+
+const client = new ShellClient();
 try {
-  const capabilities = await shell.call("capabilities.get", {});
-  if (!capabilities.features.includes("scanner.scan")) {
-    throw new Error("Scanner is not available");
+  const capabilities = await client.call("getapis");
+  if (capabilities.features.includes("deviceinfo")) {
+    const info = await client.call("deviceinfo");
+    console.log(info);
   }
-  const result = await shell.call("scanner.scan", {});
-  console.log(result.value);
 } catch (error) {
-  console.error("Native call failed:", error);
+  console.error(error.code, error.message);
 }
 ```
 
-`shell` 是本系列拟封装的 SDK 对象；它不是浏览器内置 API。普通浏览器或桥接尚未就绪时，应返回明确错误，而不是静默等待。
+目前只有 Windows 实现此消息通道，能力列表只包含 `getapis` 和 `deviceinfo`。普通浏览器或其他平台会得到 `unavailable`；原生界面中的扫码、朗读、提醒及打印并未向网页开放。
 
-## 2. SDK 内部需要什么
+## 2. 请求和结果如何对应
 
-- 使用唯一 `requestId`，把它与 Promise 的完成函数关联起来。
-- 先注册消息监听器，再发送请求，避免同步或快速响应丢失。
-- 收到结果后检查协议版本、请求 ID 和结构；未知 ID 的响应不应完成其他请求。
-- 成功时返回 `data`；失败时保留稳定错误码和用户可理解的信息。
-- 请求超时或页面卸载时清理定时器及待完成项；一个响应只能完成一次。
-- 消息传输接口由平台实现，不能把网页自带的 `origin` 字段当成身份凭据。
+SDK 生成 `requestId`，对正文和参数编码，记录等待中的 Promise，然后向 `window.chrome.webview.postMessage` 发送字符串。收到 WebView2 消息时验证结果结构、协议和 ID：
 
-超时只表示页面没有及时收到结果，并不证明打印或提醒操作没有发生。涉及副作用的请求不要自动重试。
+```javascript
+const pending = this.pending.get(result.requestId);
+if (!pending || pending.protocol !== result.protocol) {
+  return;
+}
+clearTimeout(pending.timer);
+this.pending.delete(result.requestId);
+if (result.ok) {
+  pending.resolve(result.data);
+} else {
+  pending.reject(new NativeBridgeError("native_error", result.error));
+}
+```
 
-## 3. 做一个演示页面
+SDK 还将格式正确的原生结果转发为 `fichup:native-result` DOM 事件，兼容手动监听的页面。与 FichUp 原有实现不同，本项目用 WebView2 消息发送，而非跳转 `location.href`。超时只表示页面未及时收到结果，不能证明具有副作用的原生操作没有发生；不能自动重试打印。
 
-演示页建议按能力分区：设备信息、扫码、语音、提醒和打印。每个区域展示调用参数、结果和错误，并在能力查询结果不支持时禁用相应操作。
+## 3. 清理和错误
 
-示例不应保存真实凭据或向公开服务上传业务数据。打印演示需要用户先在原生设置里配置打印机，按钮应清楚表明会发送测试票据。
+`call` 支持并发，拒绝重复 ID、无效参数和超长请求；超时、原生错误、传输异常及不可用通道分别提供错误代码。`dispose()` 删除监听并拒绝所有未完成请求。演示页在 `pagehide` 清理，在页面从浏览器后退缓存恢复时重新创建客户端。
 
-## 4. 浏览器降级
+`web/demo/device-info.html` 展示能力和设备信息，并按中文、英语或西班牙语显示必要文案。不要把示例部署到不受自己控制的站点：原生端根据已设置首页的同源策略授权。
 
-网页同样可能在普通浏览器打开。没有原生桥时，应显示“当前环境不支持”，保留不依赖设备的业务功能；不要伪造一次成功的扫码或打印。
+## 4. 运行测试
 
-## 5. 测试
+使用 Node.js 自带测试运行器：
 
-使用可替换的传输层模拟成功、错误、超时、乱序响应、重复响应和页面销毁。再在实际 WebView 中检查来源限制和页面导航。下一篇把这些检查整理为持续维护的测试体系。
+```powershell
+node --test .\web\shell-sdk\shell-sdk.test.mjs
+```
+
+测试包括乱序及重复响应、协议不匹配、错误、超时、清理、参数编码、重复 ID 和传输异常。真实 WebView 中还应验证主框架、跨站导航与平台差异。
 
 [返回系列总序](00-foreword.md)

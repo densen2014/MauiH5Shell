@@ -1,0 +1,112 @@
+export class NativeBridgeError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "NativeBridgeError";
+    this.code = code;
+  }
+}
+
+export class ShellClient {
+  constructor({ channel = globalThis.window?.chrome?.webview, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
+      throw new RangeError("timeoutMs must be positive.");
+    }
+    this.channel = channel;
+    this.timeoutMs = timeoutMs;
+    this.createId = createId;
+    this.pending = new Map();
+    this.disposed = false;
+    this.onMessage = event => this.handleMessage(event.data);
+    this.channel?.addEventListener("message", this.onMessage);
+  }
+
+  call(protocol, { payload = "", parameters = {}, timeoutMs = this.timeoutMs } = {}) {
+    if (this.disposed) {
+      return Promise.reject(new NativeBridgeError("disposed", "The native client is disposed."));
+    }
+    if (!this.channel) {
+      return Promise.reject(new NativeBridgeError("unavailable", "The native channel is unavailable."));
+    }
+    if (typeof protocol !== "string" || !/^[a-z][a-z0-9]*$/.test(protocol) || typeof payload !== "string" ||
+        !Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647 ||
+        !parameters || typeof parameters !== "object" || Array.isArray(parameters)) {
+      return Promise.reject(new NativeBridgeError("invalid_request", "Invalid native request."));
+    }
+
+    let requestId;
+    try {
+      requestId = this.createId();
+    } catch (error) {
+      return Promise.reject(new NativeBridgeError("unavailable", "Cannot create a request ID."));
+    }
+    if (typeof requestId !== "string" || !requestId.trim() || requestId.length > 128 || this.pending.has(requestId)) {
+      return Promise.reject(new NativeBridgeError("invalid_request", "A unique request ID is required."));
+    }
+
+    const query = new URLSearchParams();
+    const names = new Set();
+    for (const [key, value] of Object.entries(parameters)) {
+      const normalized = key.toLowerCase();
+      if (!key.trim() || normalized === "requestid" || names.has(normalized) || typeof value !== "string") {
+        return Promise.reject(new NativeBridgeError("invalid_request", "Invalid native request parameter."));
+      }
+      names.add(normalized);
+      query.append(key, value);
+    }
+    query.set("requestId", requestId);
+    const request = `${protocol}://${encodeURIComponent(payload)}?${query}`;
+    if (request.length > 8192) {
+      return Promise.reject(new NativeBridgeError("invalid_request", "Native request is too long."));
+    }
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        reject(new NativeBridgeError("timeout", "The native request timed out."));
+      }, timeoutMs);
+      this.pending.set(requestId, { protocol, resolve, reject, timer });
+      try {
+        this.channel.postMessage(request);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(requestId);
+        reject(new NativeBridgeError("transport_error", String(error)));
+      }
+    });
+  }
+
+  handleMessage(result) {
+    if (!result || typeof result !== "object" || typeof result.requestId !== "string" ||
+        typeof result.protocol !== "string" || typeof result.ok !== "boolean" ||
+        !Object.hasOwn(result, "data") || !Object.hasOwn(result, "error")) {
+      return;
+    }
+    if (globalThis.window && typeof globalThis.CustomEvent === "function") {
+      globalThis.window.dispatchEvent(new CustomEvent("fichup:native-result", { detail: result }));
+    }
+    const pending = this.pending.get(result.requestId);
+    if (!pending || pending.protocol !== result.protocol) {
+      return;
+    }
+    clearTimeout(pending.timer);
+    this.pending.delete(result.requestId);
+    if (result.ok) {
+      pending.resolve(result.data);
+    } else {
+      pending.reject(new NativeBridgeError("native_error", typeof result.error === "string" ? result.error : "Native operation failed."));
+    }
+  }
+
+  dispose() {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.channel?.removeEventListener("message", this.onMessage);
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new NativeBridgeError("disposed", "The native client is disposed."));
+    }
+    this.pending.clear();
+  }
+}

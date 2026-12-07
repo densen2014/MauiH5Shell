@@ -61,7 +61,7 @@ new
 
 ## 4. 运行演示
 
-将 `web/demo/device-info.html` 部署到自己的 HTTPS 站点，并把应用首页设置为该页面。网页先监听 WebView2 消息，再把其结果转换为 FichUp 风格的 DOM 事件：
+将 `web/demo/device-info.html` 与 `web/shell-sdk/shell-sdk.mjs` 按原目录关系部署到自己的 HTTPS 站点，并把应用首页设置为该页面。第十三篇的 SDK 会将 WebView2 消息转换为 FichUp 风格的 DOM 事件。以下是直接使用消息通道的独立示例：
 
 ```javascript
 window.chrome.webview.addEventListener("message", event => {

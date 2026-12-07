@@ -13,10 +13,10 @@
 - `src/MauiH5Shell.App`：MAUI 应用、界面和平台相关实现。
 - `src/MauiH5Shell.Core`：协议模型、解析规则和其他平台无关的逻辑。
 - `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，覆盖 HTTPS 地址校验和协议解析。
-- `web/shell-sdk`：预留的 H5 桥接 SDK。
+- `web/shell-sdk`：Windows WebView2 消息通道 SDK 与 Node.js 测试。
 - `web/demo`：Windows 消息通道设备信息演示页，需要部署在已配置的 HTTPS 首页同源站点。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
-- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五至十二篇实现了协议模型、部分原生设备能力、Windows 网络测试打印和 BLE 分包；后续文章仍描述实现方案。
+- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五至十三篇实现了协议模型、部分原生设备能力、Windows 网络测试打印、BLE 分包和 H5 SDK；后续文章仍描述实现方案。
 - `.github/workflows`：预留的自动化构建和发布流程。
 
 ## 构建
@@ -34,6 +34,7 @@ dotnet workload restore .\src\MauiH5Shell.App\MauiH5Shell.App.csproj
 dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-windows10.0.19041.0
 dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android37.0
 dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
+node --test .\web\shell-sdk\shell-sdk.test.mjs
 ```
 
 应用标识和签名配置目前为模板占位值，发布前需按自己的应用修改。商店发布尚未提交，能否上架以届时的审核结果为准。
