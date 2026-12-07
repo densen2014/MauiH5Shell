@@ -62,7 +62,19 @@ if (active && !closing)
 
 摄像头连续识别多帧，同一个条码可能多次到达。页面用 `Interlocked.Exchange(ref detected, 1)` 限制每次页面会话只处理第一个非空结果，切回主线程后停止相机、显示结果并关闭页面。
 
-这里把扫码文本当作普通输入展示，不自动打开链接，也不自动执行自定义协议。未来向 H5 回传时应区分取消、权限拒绝和错误，并在异步操作完成后验证原请求仍属于当前文档；不能把扫描文本当成可信命令。
+这里把扫码文本当作普通输入展示，不自动打开链接，也不自动执行自定义协议。页面提供异步 `Result`，供原生调用方获取扫描结果；用户关闭或返回时返回 `null`，相机权限未授予时仍可使用键盘输入：
+
+```csharp
+var scanner = new BarcodeScannerPage();
+await Navigation.PushModalAsync(new NavigationPage(scanner));
+ScanInput? result = await scanner.Result;
+if (result is not null)
+{
+    // 由调用方决定如何处理 result.Value 与 result.Source。
+}
+```
+
+连续帧只产生一个结果，页面关闭成功后才完成任务；如果关闭失败，页面保留并允许用户重试。未来向 H5 回传时仍需将请求与当前网页文档绑定，明确处理取消和导航，不能把扫描文本当成可信命令。
 
 ## 5. 验证
 

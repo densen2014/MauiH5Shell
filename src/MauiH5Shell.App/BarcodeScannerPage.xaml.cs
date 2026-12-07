@@ -7,9 +7,13 @@ namespace MauiH5Shell.App;
 public partial class BarcodeScannerPage : ContentPage
 {
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    private readonly TaskCompletionSource<ScanInput?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool closing;
     private bool active;
+    private bool cameraPermitted;
     private int detected;
+
+    public Task<ScanInput?> Result => completion.Task;
 
     public BarcodeScannerPage()
     {
@@ -33,9 +37,10 @@ public partial class BarcodeScannerPage : ContentPage
                 permission = await Permissions.RequestAsync<Permissions.Camera>();
             }
 
+            cameraPermitted = permission == PermissionStatus.Granted;
             if (active && !closing)
             {
-                if (permission == PermissionStatus.Granted)
+                if (cameraPermitted)
                 {
                     CameraView.CameraEnabled = true;
                 }
@@ -57,6 +62,21 @@ public partial class BarcodeScannerPage : ContentPage
         active = false;
         CameraView.CameraEnabled = false;
         base.OnDisappearing();
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (!closing)
+        {
+            completion.TrySetResult(null);
+        }
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _ = CloseAsync();
+        return true;
     }
 
     private void OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)
@@ -91,6 +111,7 @@ public partial class BarcodeScannerPage : ContentPage
         {
             if (!active || closing)
             {
+                Interlocked.Exchange(ref detected, 0);
                 return;
             }
 
@@ -100,13 +121,19 @@ public partial class BarcodeScannerPage : ContentPage
                 await DisplayAlertAsync(Text("扫码结果", "Resultado", "Scan result"), result!.Value, "OK");
                 if (active)
                 {
-                    await CloseAsync();
+                    await CloseAsync(result);
+                }
+                else
+                {
+                    Interlocked.Exchange(ref detected, 0);
                 }
             }
             catch (Exception exception)
             {
                 System.Diagnostics.Debug.WriteLine(exception);
                 StatusLabel.Text = Text("无法显示扫码结果。", "No se pudo mostrar el resultado.", "Could not show the scan result.");
+                Interlocked.Exchange(ref detected, 0);
+                CameraView.CameraEnabled = active && cameraPermitted;
             }
         });
     }
@@ -116,7 +143,7 @@ public partial class BarcodeScannerPage : ContentPage
         await CloseAsync();
     }
 
-    private async Task CloseAsync()
+    private async Task CloseAsync(ScanInput? result = null)
     {
         if (closing)
         {
@@ -128,11 +155,14 @@ public partial class BarcodeScannerPage : ContentPage
         try
         {
             await Navigation.PopModalAsync();
+            completion.TrySetResult(result);
         }
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
             closing = false;
+            Interlocked.Exchange(ref detected, 0);
+            CameraView.CameraEnabled = active && cameraPermitted;
             StatusLabel.Text = Text("无法关闭扫码页面，请重试。", "No se pudo cerrar el escáner; inténtelo de nuevo.", "Could not close the scanner. Try again.");
         }
     }
