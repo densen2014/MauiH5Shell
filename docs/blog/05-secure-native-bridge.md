@@ -1,61 +1,93 @@
 # 第 5 篇：设计安全的原生桥接
 
-## 网页如何调用设备？
+上一篇我们让应用打开 HTTPS 网页。这一篇先不急着连接相机：先设计网页和原生端说什么、如何对应请求和结果，以及谁有权调用。
 
-网页运行在 WebView 里，而相机、蓝牙和通知属于操作系统。要让两者通信，我们需要一座桥：网页发送请求，原生端检查请求并执行操作，再把结果送回网页。
+本章参考 FichUp 的 `scheme://` 协议和 `fichup:native-result` 事件，先实现平台无关的协议解析和结果模型。它们还不是 WebView 传输层：当前应用不会执行这些请求。
 
-但桥也带来了一个重要问题：**不是所有出现在 WebView 里的页面，都应该拥有设备权限。** 第四篇的 HTTPS 检查只说明连接使用了 HTTPS，并不证明页面属于我们信任的站点。
+## 1. 约定一次请求
 
-本篇设计桥接协议与安全边界；示例是后续实现的契约，不是目前工程已暴露的 API。
+FichUp 通过自定义协议表达能力。路径是正文，查询参数携带选项及请求标识：
 
-## 1. 设计请求和结果
+```text
+tts://Hello%20world?voice=en&requestId=req-1
+deviceinfo://?requestId=req-2
+```
 
-用明确的方法名和唯一请求标识，替代随意拼接的字符串：
+路径和值应由网页使用 `encodeURIComponent` 编码。每次调用生成唯一 `requestId`，才能让并发请求找到各自的结果。本项目要求 ID 非空且不超过 128 字符；重复参数和超过 8192 字符的请求会被拒绝。这些是本项目的约束，FichUp 本身并没有完全相同的限制。
 
-```json
+新增 `src/MauiH5Shell.Core/Bridge/NativeRequest.cs`，把解析后的协议名、请求标识、正文和参数分开保存：
+
+```csharp
+public sealed record NativeRequest(
+    string Protocol,
+    string RequestId,
+    string Payload,
+    IReadOnlyDictionary<string, string> Parameters);
+```
+
+## 2. 解析并限制请求
+
+在 `NativeProtocol.cs` 中，调用方提供实际允许的协议集合，解析器先检查长度和 `://`，再拆分正文与查询字符串：
+
+```csharp
+var separator = value.IndexOf("://", StringComparison.Ordinal);
+var protocol = value[..separator].ToLowerInvariant();
+if (!allowedProtocols.Contains(protocol))
 {
-  "version": 1,
-  "requestId": "request-001",
-  "method": "device.info",
-  "params": {}
+    error = "Unsupported protocol.";
+    return false;
 }
 ```
 
-原生端返回同一个 `requestId`：
+完整实现先检查分隔符是否存在，再检查百分号编码，拒绝重复参数，最后 URL 解码并验证 `requestId`。例如：
 
-```json
+```csharp
+var allowed = new HashSet<string>(StringComparer.Ordinal) { "tts" };
+if (NativeProtocol.TryParse(
+    "tts://Hello%20world?voice=en&requestId=req-1",
+    allowed, out var request, out var error))
 {
-  "version": 1,
-  "requestId": "request-001",
-  "ok": false,
-  "data": null,
-  "error": { "code": "permission_denied", "message": "Camera permission denied" }
+    Console.WriteLine(request!.Payload); // Hello world
+}
+else
+{
+    Console.WriteLine(error);
 }
 ```
 
-约定错误码至少区分参数错误、用户取消、权限拒绝、功能不支持、执行失败和超时。不要在失败时返回看起来成功的空字符串，也不要把异常堆栈、凭据或设备敏感信息直接发给页面。
+与 FichUp 一样，正文解码后会去掉两端的 `/`；查询值里的 `+` 表示空格。协议白名单需要随实际注册的功能维护，解析成功不等于请求可信，也不等于功能已经实现。
 
-## 2. 从哪里来的请求才可信？
+## 3. 统一结果
 
-首选的边界是已配置首页的 **scheme、host 和有效端口完全匹配**，并额外验证调用是否来自允许的主框架。只比较域名后缀会把 `example.com.attacker.invalid` 误判成可信站点。
+`NativeResult.cs` 使用 JSON 特性固定外层字段名，与 FichUp 的结果外壳一致：
 
-需要注意：
+```csharp
+var result = new NativeResult(
+    "deviceinfo", "req-2", true,
+    new { platform = "Android" }, null);
+Console.WriteLine(result.ToJson());
+```
 
-- 来源应由平台提供的消息上下文确定，不能相信 JSON 中自称的 `origin`。
-- 页面导航、重定向、iframe 与新窗口的回调在不同 WebView 中并不完全相同。
-- 如果某个平台的桥接方式无法可靠识别调用页面及框架，敏感方法应保持关闭，不能用上一次记录的地址冒充当前来源。
-- 受信任站点也可能存在 XSS；扫码、打印等敏感操作仍要限制参数、范围和触发频率，并在需要时由用户确认。
+结果形状：
 
-## 3. 显式注册，而不是暴露整个对象
+```json
+{"protocol":"deviceinfo","requestId":"req-2","ok":true,"data":{"platform":"Android"},"error":null}
+```
 
-原生端只注册允许调用的方法，例如 `capabilities.get` 和 `device.info`。每个处理器单独检查参数，再调用对应服务。不要把一个包含反射、文件系统或任意网络访问能力的对象整体暴露给网页。
+未来由可信的平台传输层将这个对象交给网页的 `fichup:native-result` 事件。传递给 JavaScript 时必须使用安全的 JSON 序列化，不要把网页提供的字符串直接拼成脚本。
 
-页面跳转时取消旧页面的未完成请求，销毁对应回调。`requestId` 必须唯一；每个请求只完成一次，并设置超时。打印等不可重复的动作还需要明确重试策略。
+## 4. 信任边界
 
-## 4. 测试信任边界
+HTTPS 只是传输加密。授权还需要验证实际发送者的 scheme、host、有效端口及主框架身份，并处理重定向、页面切换与异步结果。普通 MAUI `Navigating` 回调不能在所有平台证明请求来自哪个 frame，因此本章不将解析器接到 WebView，也不以“上次访问的地址”替代发送者身份。调用者受信任也不能消除 XSS 风险；敏感功能仍需权限和参数限制。
 
-准备同源主页、不同端口页面、外站 iframe 和重定向页面，逐个尝试调用能力。预期只有符合策略的请求被处理；导航切换后旧请求不能把结果送到新页面。再测试恶意参数、超长消息、重复请求和用户拒绝权限。
+## 5. 验证
 
-桥接安全不是一个 `if` 语句，而是平台消息来源、页面生命周期和方法权限共同组成的边界。下一篇先设计一项低敏感度能力：设备信息。
+`tests/MauiH5Shell.Core.Tests/NativeProtocolTests.cs` 检查 URL 解码、白名单、缺失或重复 ID、无效编码、长度限制和结果 JSON。运行：
+
+```powershell
+dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
+```
+
+本章完成的是协议模型，不是端到端桥接。后续需要先完成各平台安全传输，再让设备信息等能力对网页可用。
 
 [返回系列总序](00-foreword.md)
