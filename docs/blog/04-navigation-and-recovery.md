@@ -46,17 +46,102 @@ if (!WebAddress.TryParseHttps(value, out var address))
 
 如果保存值不符合当前校验规则，应用使用默认首页并提示用户。生产环境中仍应考虑配置迁移、存储异常和企业管理策略。
 
+当前工程的设置处理方法如下；其中 `Text` 负责选择中、英、西文，`InvalidateMobileRequests` 和 `RefreshAndroidBridge` 是后续桥接章节加入的安全处理。如果正在按第四篇初始节点练习，还没有桥接实现，可先不加入对应的条件编译块，随后再补上：
+
+```csharp
+private async void OnSettingsClicked(object? sender, EventArgs e)
+{
+    var value = await DisplayPromptAsync(
+        Text("首页地址", "Dirección de inicio", "Home address"),
+        Text("请输入 HTTPS 地址", "Introduzca una dirección HTTPS", "Enter an HTTPS address"),
+        Text("保存", "Guardar", "Save"),
+        Text("取消", "Cancelar", "Cancel"),
+        initialValue: homeUrl,
+        keyboard: Keyboard.Url);
+    if (value is null)
+    {
+        return;
+    }
+
+    if (!WebAddress.TryParseHttps(value, out var address))
+    {
+        await DisplayAlertAsync(
+            Text("地址无效", "Dirección no válida", "Invalid address"),
+            Text("请输入不含用户名和密码的 HTTPS 地址。", "Introduzca una dirección HTTPS sin credenciales.", "Enter an HTTPS address without credentials."),
+            "OK");
+        return;
+    }
+
+    homeUrl = address!.AbsoluteUri;
+#if ANDROID || IOS || MACCATALYST
+    InvalidateMobileRequests();
+#endif
+    Preferences.Default.Set(HomePreferenceKey, homeUrl);
+    invalidSavedHome = false;
+#if ANDROID
+    RefreshAndroidBridge();
+#endif
+    Browser.Source = homeUrl;
+}
+```
+
+完整字段、读取保存值和辅助方法位于 [MainPage.xaml.cs](../../src/MauiH5Shell.App/MainPage.xaml.cs)；设置按钮与事件在 [MainPage.xaml](../../src/MauiH5Shell.App/MainPage.xaml) 中连接。这里展示的是当前工程的方法，不要将它误认为第四篇初始节点的完整页面。
+
 ## 3. 拦截不支持的导航
 
 WebView 的 `Navigating` 事件检查目标 URL：不是有效 HTTPS 地址时取消导航并显示提示。此阶段不绕过 TLS 证书验证，也不将其他协议交给外部应用。
 
 这只是页面导航的基础限制，**不是完整的网页来源隔离机制**。iframe、重定向及各平台回调行为需要分别验证；下一篇设计原生桥接时不能仅凭本事件判断请求是否可信。
 
+对应的当前事件处理器先使移动端旧网页请求失效，再检查新地址：
+
+```csharp
+private void OnNavigating(object? sender, WebNavigatingEventArgs e)
+{
+#if ANDROID || IOS || MACCATALYST
+    InvalidateMobileRequests();
+#endif
+    if (!WebAddress.TryParseHttps(e.Url, out _))
+    {
+        e.Cancel = true;
+        ShowStatus(Text("仅允许打开 HTTPS 页面。", "Solo se permiten páginas HTTPS.", "Only HTTPS pages can be opened."));
+        return;
+    }
+
+    pendingUrl = e.Url;
+    StatusLabel.IsVisible = false;
+}
+```
+
 ## 4. 失败后如何恢复
 
 当当前导航报告失败或超时，页面显示提示；用户可以刷新或返回首页。导航结束后也会更新返回按钮状态。通过记录最近的导航 URL，避免不同 URL 的旧结果直接覆盖当前状态；同一 URL 的重叠请求仍需要更精细的跨平台处理。
 
 随着扫码、朗读和提醒入口增加，工具栏采用横向滚动，而不是不断增加按钮行。这样在窄屏上仍可滑动访问所有操作，并给网页保留主要空间。
+
+导航完成时，检查结果是否对应最近一次地址，再更新状态：
+
+```csharp
+private void OnNavigated(object? sender, WebNavigatedEventArgs e)
+{
+    BackButton.IsEnabled = Browser.CanGoBack;
+    if (!string.Equals(pendingUrl, e.Url, StringComparison.Ordinal))
+    {
+        return;
+    }
+
+    pendingUrl = null;
+    if (e.Result != WebNavigationResult.Success)
+    {
+        ShowStatus(Text("页面加载失败，请刷新或返回首页。", "No se pudo cargar la página. Actualice o vuelva al inicio.", "Page load failed. Refresh or return home."));
+    }
+    else if (invalidSavedHome)
+    {
+        invalidSavedHome = false;
+        ShowStatus(Text("保存的地址无效，请在设置中重新保存。", "La dirección guardada no es válida; vuelva a guardarla en ajustes.", "The saved address is invalid; save a new one in settings."));
+    }
+}
+```
 
 ## 5. 验证
 

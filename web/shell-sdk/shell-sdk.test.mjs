@@ -334,3 +334,16 @@ test("complete course examples match their source files", async () => {
     assert.ok(blocks.some(block => normalize(block[1]) === source), `${articleName} does not contain ${sourcePath}`);
   }
 });
+
+test("navigation tutorial methods match the current page", async () => {
+  const root = new URL("../../", import.meta.url);
+  const article = await readFile(new URL("docs/blog/04-navigation-and-recovery.md", root), "utf8");
+  const source = await readFile(new URL("src/MauiH5Shell.App/MainPage.xaml.cs", root), "utf8");
+  const normalize = text => text.replace(/^\uFEFF/, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).join("\n");
+  const blocks = [...article.matchAll(/```csharp\s*\r?\n([\s\S]*?)\r?\n```/g)].map(match => normalize(match[1]));
+  const page = normalize(source);
+  for (const method of ["OnSettingsClicked", "OnNavigating", "OnNavigated"]) {
+    const block = blocks.find(code => code.startsWith(`private ${method === "OnSettingsClicked" ? "async void" : "void"} ${method}(`));
+    assert.ok(block && page.includes(block), `${method} tutorial code differs from MainPage.xaml.cs`);
+  }
+});
