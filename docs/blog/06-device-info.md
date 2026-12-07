@@ -31,6 +31,7 @@ return WebAddress.TryParseHttps(source, out var sourceUri) &&
 private void OnBridgeNavigationStarting(
     CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
 {
+    InvalidateBridgeRequests();
     bridgeNavigation.Start(args.NavigationId);
 }
 
@@ -41,7 +42,7 @@ private void OnBridgeNavigationCompleted(
 }
 ```
 
-`BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时再次核对来源及当前页面。Windows 中这两项能力同步完成；以后接入异步扫码或打印时，还需在返回前检查导航代次，不能把旧页面的结果发送给新页面。仅检查同源和导航状态也不能证明排队消息属于同源的新旧文档中哪一个；敏感功能还需要绑定到具体文档的会话机制及进一步的平台验证。
+`BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时再次核对来源及当前页面；`InvalidateBridgeRequests` 同时使旧会话挑战失效并请求取消网页朗读。仅检查同源和导航状态不能证明排队消息属于同源的新旧文档中哪一个，因此扫码、朗读和提醒还使用后续章节介绍的会话挑战。
 
 Android 使用 AndroidX WebKit 的 `AddWebMessageListener` 注入 `window.MauiH5Shell`。允许来源设置为首页的 HTTPS origin；系统回调提供真实的 `sourceOrigin` 和 `isMainFrame`，只有主框架且来源与当前页面均同源时才处理。结果通过回调提供的 `JavaScriptReplyProxy` 返回发送该请求的框架。首次加载前先注册监听，首页设置改变后先更新监听规则，再加载新首页。系统 WebView 不支持 `WEB_MESSAGE_LISTENER` 时显示通道不可用，不能退回未经来源验证的 JavaScript 接口。
 
@@ -49,7 +50,7 @@ Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并�
 
 ## 3. 注册两项真实能力
 
-本篇先介绍 `getapis` 与 `deviceinfo`。前者返回当前平台实际注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本；第八篇额外添加 `tts`：
+本篇先介绍 `getapis` 与 `deviceinfo`。前者返回当前平台实际注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本；后续章节添加扫码、朗读及部分平台的提醒：
 
 ```csharp
 new
