@@ -3,6 +3,9 @@ using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
 using MauiH5Shell.Core.Scanning;
 using MauiH5Shell.Core.Speech;
+#if ANDROID
+using MauiH5Shell.Core.Printing;
+#endif
 #if ANDROID || IOS
 using MauiH5Shell.Core.Reminders;
 #endif
@@ -11,7 +14,11 @@ namespace MauiH5Shell.App;
 
 public partial class MainPage
 {
-#if ANDROID || IOS
+#if ANDROID
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "bridgeack" };
+    private bool reminderPromptActive;
+#elif IOS
     private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder" };
     private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "bridgeack" };
     private bool reminderPromptActive;
@@ -32,7 +39,7 @@ public partial class MainPage
 
     private void HandleMobileOperation(NativeRequest request, Action<string> reply, Func<bool> isTrusted)
     {
-        if (request.Protocol is "tts" or "scan" or "reminder")
+        if (request.Protocol is "tts" or "scan" or "reminder" or "print")
         {
             if (request.Protocol == "tts" && !BridgeSpeechRequest.IsValid(request))
             {
@@ -49,6 +56,13 @@ public partial class MainPage
                 !BridgeReminderRequest.TryParse(request, DateTimeOffset.Now, TimeZoneInfo.Local, out _))
             {
                 reply(ReminderResult(request, null, "Invalid reminder request."));
+                return;
+            }
+#endif
+#if ANDROID
+            if (request.Protocol == "print" && !BridgePrintRequest.IsValid(request))
+            {
+                reply(PrintResult(request, false, "Invalid print request."));
                 return;
             }
 #endif
@@ -72,6 +86,9 @@ public partial class MainPage
                 reply(request.Protocol switch
                 {
                     "scan" => ScanResult(request, null, "Too many pending native requests."),
+#if ANDROID
+                    "print" => PrintResult(request, false, "Too many pending native requests."),
+#endif
 #if ANDROID || IOS
                     "reminder" => ReminderResult(request, null, "Too many pending native requests."),
 #endif
@@ -87,6 +104,13 @@ public partial class MainPage
             reply(new NativeResult("bridgeack", request.RequestId, false, null, "Challenge expired or invalid.").ToJson());
             return;
         }
+#if ANDROID
+        if (original.Protocol == "print")
+        {
+            _ = PrintFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
+        }
+        else
+#endif
 #if ANDROID || IOS
         if (original.Protocol == "reminder")
         {
@@ -103,6 +127,26 @@ public partial class MainPage
             _ = SpeakFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
         }
     }
+
+#if ANDROID
+    private async Task PrintFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)
+    {
+        bool IsCurrent() => generation == mobileGeneration && isTrusted();
+        var result = await PrintFromBridgeAsync(request, IsCurrent);
+        try
+        {
+            reply(IsCurrent() ? result : new NativeResult("bridgeack", request.RequestId, false, null, "Document changed.").ToJson());
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            if (generation == mobileGeneration)
+            {
+                ShowStatus(Text("无法发送打印结果。", "No se pudo enviar el resultado.", "Could not deliver the print result."));
+            }
+        }
+    }
+#endif
 
 #if ANDROID || IOS
     private async Task ScheduleFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)

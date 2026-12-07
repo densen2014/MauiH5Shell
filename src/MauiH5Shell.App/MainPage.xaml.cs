@@ -14,6 +14,7 @@ public partial class MainPage : ContentPage
     private bool invalidSavedHome;
     private CancellationTokenSource? speechCancellation;
     private bool scanning;
+    private bool printerOpen;
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     public MainPage()
@@ -226,10 +227,9 @@ public partial class MainPage : ContentPage
 
     private async void OnPrinterClicked(object? sender, EventArgs e)
     {
-        PrinterButton.IsEnabled = false;
         try
         {
-            await Navigation.PushModalAsync(new NavigationPage(new NetworkPrinterPage()));
+            await OpenNetworkPrinterAsync(null, null);
         }
         catch (Exception exception)
         {
@@ -239,8 +239,25 @@ public partial class MainPage : ContentPage
                 Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."),
                 "OK");
         }
+    }
+
+    private async Task<NetworkPrintOutcome> OpenNetworkPrinterAsync(string? receipt, Func<bool>? maySubmit)
+    {
+        if (printerOpen)
+        {
+            throw new InvalidOperationException("Printer is busy.");
+        }
+        printerOpen = true;
+        PrinterButton.IsEnabled = false;
+        try
+        {
+            var page = new NetworkPrinterPage(receipt, maySubmit);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+            return await page.Result;
+        }
         finally
         {
+            printerOpen = false;
             PrinterButton.IsEnabled = true;
         }
     }

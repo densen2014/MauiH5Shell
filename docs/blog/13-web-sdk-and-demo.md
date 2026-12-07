@@ -21,7 +21,7 @@ try {
 }
 ```
 
-各平台消息通道均提供 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android/iOS 还提供需用户确认的 `reminder`。Android 需要支持 Web Message Listener 的系统 WebView。普通浏览器会得到 `unavailable`；打印尚未向网页开放。扫码调用可参见 `web/demo/scan.html`，提醒调用参见 `web/demo/reminder.html`；扫码结果通过 `textContent` 展示，不把识别文本作为 HTML 或命令执行。
+各平台消息通道均提供 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android/iOS 还提供需用户确认的 `reminder`，Windows/Android 提供需用户确认的网络小票 `print`。Android 需要支持 Web Message Listener 的系统 WebView。普通浏览器会得到 `unavailable`。扫码调用可参见 `web/demo/scan.html`，提醒与打印调用参见 `web/demo/reminder.html`、`web/demo/print.html`；扫码结果通过 `textContent` 展示，不把识别文本作为 HTML 或命令执行。
 
 ## 2. 请求和结果如何对应
 
@@ -97,7 +97,7 @@ export class ShellClient {
     const names = new Set();
     for (const [key, value] of Object.entries(parameters)) {
       const normalized = key.toLowerCase();
-      if (!key.trim() || normalized === "requestid" || (["tts", "scan", "reminder"].includes(protocol) && normalized === "session") ||
+      if (!key.trim() || normalized === "requestid" || (["tts", "scan", "reminder", "print"].includes(protocol) && normalized === "session") ||
           names.has(normalized) || typeof value !== "string") {
         return Promise.reject(new NativeBridgeError("invalid_request", "Invalid native request parameter."));
       }
@@ -106,7 +106,7 @@ export class ShellClient {
     }
     query.set("requestId", requestId);
     let session = null;
-    if (["tts", "scan", "reminder"].includes(protocol)) {
+    if (["tts", "scan", "reminder", "print"].includes(protocol)) {
       try {
         session = globalThis.crypto.randomUUID().replaceAll("-", "");
       } catch {
@@ -222,7 +222,7 @@ export class ShellClient {
 }
 ```
 
-`tts`、`scan` 和 `reminder` 都使用随机会话和一次性挑战；只接收仍在等待中的同一请求的确认。各平台是否开放某项能力仍以 `getapis` 为准。
+`tts`、`scan`、`reminder` 和 `print` 都使用随机会话和一次性挑战；只接收仍在等待中的同一请求的确认。各平台是否开放某项能力仍以 `getapis` 为准。
 
 ## 4. 清理和错误
 

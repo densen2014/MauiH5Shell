@@ -4,15 +4,34 @@ using MauiH5Shell.Core.Printing;
 
 namespace MauiH5Shell.App;
 
+internal enum NetworkPrintOutcome
+{
+    Cancelled,
+    Sent,
+    Uncertain
+}
+
 public partial class NetworkPrinterPage : ContentPage
 {
     private static readonly TcpReceiptPrinter Printer = new();
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    private readonly TaskCompletionSource<NetworkPrintOutcome> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Func<bool>? maySubmit;
     private bool printing;
+    private bool sent;
+    private bool uncertain;
+    private bool closing;
 
-    public NetworkPrinterPage()
+    internal Task<NetworkPrintOutcome> Result => completion.Task;
+
+    public NetworkPrinterPage(string? receipt = null, Func<bool>? maySubmit = null)
     {
         InitializeComponent();
+        this.maySubmit = maySubmit;
+        if (receipt is not null)
+        {
+            ReceiptEditor.Text = receipt;
+        }
         Title = Text("网络打印机", "Impresora de red", "Network printer");
         AddressLabel.Text = Text("局域网 IPv4 地址", "Dirección IPv4 local", "Local IPv4 address");
         PortLabel.Text = Text("端口", "Puerto", "Port");
@@ -30,6 +49,11 @@ public partial class NetworkPrinterPage : ContentPage
     {
         if (printing)
         {
+            return;
+        }
+        if (sent)
+        {
+            await CloseAsync();
             return;
         }
         if (!IPAddress.TryParse(AddressEntry.Text, out var address) ||
@@ -76,7 +100,15 @@ public partial class NetworkPrinterPage : ContentPage
                 return;
             }
 #endif
+            if (maySubmit is not null && !maySubmit())
+            {
+                await DisplayAlertAsync(Title, Text("网页已切换，打印请求已失效。", "La página cambió; la solicitud ha caducado.", "The page changed; the print request has expired."), "OK");
+                return;
+            }
+            uncertain = true;
             await Printer.SendAsync(address, port, bytes);
+            sent = true;
+            uncertain = false;
             await DisplayAlertAsync(Title, Text("数据已发送，请检查打印机。", "Datos enviados. Compruebe la impresora.", "Data sent. Check the printer."), "OK");
         }
         catch (Exception exception)
@@ -90,8 +122,16 @@ public partial class NetworkPrinterPage : ContentPage
             CloseButton.IsEnabled = true;
             ReceiptEditor.IsEnabled = true;
 #if WINDOWS || ANDROID
-            PrintButton.IsEnabled = true;
+            PrintButton.IsEnabled = !sent || maySubmit is null;
 #endif
+        }
+        if (sent && maySubmit is not null)
+        {
+            await CloseAsync();
+        }
+        else if (sent)
+        {
+            sent = false;
         }
     }
 
@@ -101,20 +141,50 @@ public partial class NetworkPrinterPage : ContentPage
         {
             return;
         }
+        await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        if (closing)
+        {
+            return;
+        }
+        closing = true;
         try
         {
             await Navigation.PopModalAsync();
+            completion.TrySetResult(GetOutcome());
         }
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
+            closing = false;
             await DisplayAlertAsync(Title, Text("无法关闭页面。", "No se pudo cerrar la página.", "Could not close the page."), "OK");
         }
     }
 
     protected override bool OnBackButtonPressed()
     {
-        return printing || base.OnBackButtonPressed();
+        if (!printing)
+        {
+            _ = CloseAsync();
+        }
+        return true;
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (!closing)
+        {
+            completion.TrySetResult(GetOutcome());
+        }
+    }
+
+    private NetworkPrintOutcome GetOutcome()
+    {
+        return sent ? NetworkPrintOutcome.Sent : uncertain ? NetworkPrintOutcome.Uncertain : NetworkPrintOutcome.Cancelled;
     }
 
     private string Text(string chinese, string spanish, string english)

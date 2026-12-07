@@ -1,5 +1,6 @@
 using MauiH5Shell.Core.Bridge;
 using MauiH5Shell.Core.Scanning;
+using MauiH5Shell.Core.Printing;
 using MauiH5Shell.Core.Speech;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
@@ -13,8 +14,8 @@ public partial class MainPage
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
     private readonly BridgeChallengeStore bridgeChallenges = new();
-    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan" };
-    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack" };
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print" };
+    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack" };
     private long bridgeGeneration;
     private CancellationTokenSource? bridgeSpeechCancellation;
 
@@ -133,7 +134,7 @@ public partial class MainPage
             return;
         }
 
-        if (request!.Protocol is "tts" or "scan")
+        if (request!.Protocol is "tts" or "scan" or "print")
         {
             StartOperationChallenge(sender, request);
             return;
@@ -143,7 +144,11 @@ public partial class MainPage
             var original = bridgeChallenges.Consume(request.Payload, request.RequestId, bridgeGeneration, DateTimeOffset.UtcNow);
             if (original is not null)
             {
-                if (original.Protocol == "scan")
+                if (original.Protocol == "print")
+                {
+                    _ = PrintFromWindowsBridgeAsync(sender, original, bridgeGeneration);
+                }
+                else if (original.Protocol == "scan")
                 {
                     _ = ScanFromWindowsBridgeAsync(sender, original, bridgeGeneration);
                 }
@@ -170,6 +175,11 @@ public partial class MainPage
             sender.PostWebMessageAsJson(ScanResult(request, null, "Invalid scan request."));
             return;
         }
+        if (request.Protocol == "print" && !BridgePrintRequest.IsValid(request))
+        {
+            sender.PostWebMessageAsJson(PrintResult(request, false, "Invalid print request."));
+            return;
+        }
         var session = request.Parameters["session"];
         try
         {
@@ -186,13 +196,39 @@ public partial class MainPage
         catch (InvalidOperationException exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
-            if (request.Protocol == "scan")
+            if (request.Protocol == "print")
+            {
+                sender.PostWebMessageAsJson(PrintResult(request, false, "Too many pending native requests."));
+            }
+            else if (request.Protocol == "scan")
             {
                 sender.PostWebMessageAsJson(ScanResult(request, null, "Too many pending native requests."));
             }
             else
             {
                 SendSpeechResult(sender, request, false, "Too many pending native requests.");
+            }
+        }
+    }
+
+    private async Task PrintFromWindowsBridgeAsync(CoreWebView2 sender, NativeRequest request, long generation)
+    {
+        bool IsCurrent() => bridgeGeneration == generation && ReferenceEquals(sender, bridgeCore) &&
+            bridgeNavigation.CanReceive(sender.Source, sender.Source, homeUrl);
+        var result = await PrintFromBridgeAsync(request, IsCurrent);
+        try
+        {
+            if (IsCurrent())
+            {
+                sender.PostWebMessageAsJson(result);
+            }
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            if (bridgeGeneration == generation)
+            {
+                ShowStatus(Text("无法发送打印结果。", "No se pudo enviar el resultado.", "Could not deliver the print result."));
             }
         }
     }
