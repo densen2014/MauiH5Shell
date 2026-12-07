@@ -21,6 +21,8 @@ public partial class MainPage : ContentPage
         InitializeWindowsBridge();
 #elif ANDROID
         InitializeAndroidBridge();
+#elif IOS || MACCATALYST
+        InitializeAppleBridge();
 #endif
 
         switch (language)
@@ -72,7 +74,7 @@ public partial class MainPage : ContentPage
         {
             invalidSavedHome = true;
         }
-#if !ANDROID
+#if !ANDROID && !IOS && !MACCATALYST
         Browser.Source = homeUrl;
 #endif
     }

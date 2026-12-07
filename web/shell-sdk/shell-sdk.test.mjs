@@ -56,6 +56,59 @@ test("selects the Android channel when WebView2 is unavailable", async () => {
   }
 });
 
+test("supports Apple promise replies and transport errors", async () => {
+  const previousWindow = globalThis.window;
+  const channel = {
+    postMessage(request) {
+      if (request.startsWith("getapis")) {
+        return Promise.resolve(JSON.stringify({ protocol: "getapis", requestId: "apple", ok: true, data: { platform: "iOS" }, error: null }));
+      }
+      return Promise.reject(new Error("not allowed"));
+    }
+  };
+  globalThis.window = { webkit: { messageHandlers: { MauiH5Shell: channel } }, dispatchEvent() {} };
+  try {
+    const client = new ShellClient({ createId: () => "apple" });
+    assert.deepEqual(await client.call("getapis"), { platform: "iOS" });
+    await assert.rejects(client.call("deviceinfo"), { code: "transport_error" });
+    client.dispose();
+  } finally {
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+});
+
+test("ignores stale Apple replies after request ID reuse", async () => {
+  const replies = [];
+  const channel = { postMessage() { return new Promise((resolve, reject) => replies.push({ resolve, reject })); } };
+  const client = new ShellClient({ channel, createId: () => "same", timeoutMs: 15 });
+  await assert.rejects(client.call("getapis"), { code: "timeout" });
+  const next = client.call("getapis", { timeoutMs: 1000 });
+  replies[0].reject(new Error("old failure"));
+  await Promise.resolve();
+  replies[1].resolve(JSON.stringify({ protocol: "getapis", requestId: "same", ok: true, data: "new", error: null }));
+  assert.equal(await next, "new");
+  client.dispose();
+});
+
+test("Apple reply cannot resolve a different pending ID", async () => {
+  const replies = [];
+  const channel = { postMessage() { return new Promise(resolve => replies.push(resolve)); } };
+  let id = 0;
+  const client = new ShellClient({ channel, createId: () => String(++id), timeoutMs: 1000 });
+  const first = client.call("getapis");
+  const second = client.call("getapis");
+  replies[0](JSON.stringify({ protocol: "getapis", requestId: "2", ok: true, data: "wrong", error: null }));
+  await Promise.resolve();
+  replies[1](JSON.stringify({ protocol: "getapis", requestId: "2", ok: true, data: "right", error: null }));
+  assert.equal(await second, "right");
+  client.dispose();
+  await assert.rejects(first, { code: "disposed" });
+});
+
 test("rejects native errors, timeouts, missing bridge, and disposal", async () => {
   const channel = new FakeChannel();
   let id = 0;

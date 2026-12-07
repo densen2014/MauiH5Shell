@@ -7,7 +7,7 @@ export class NativeBridgeError extends Error {
 }
 
 export class ShellClient {
-  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
+  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell ?? globalThis.window?.webkit?.messageHandlers?.MauiH5Shell, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
       throw new RangeError("timeoutMs must be positive.");
     }
@@ -17,7 +17,7 @@ export class ShellClient {
     this.pending = new Map();
     this.disposed = false;
     this.onMessage = event => this.handleMessage(event.data);
-    this.channel?.addEventListener("message", this.onMessage);
+    this.channel?.addEventListener?.("message", this.onMessage);
   }
 
   call(protocol, { payload = "", parameters = {}, timeoutMs = this.timeoutMs } = {}) {
@@ -64,9 +64,27 @@ export class ShellClient {
         this.pending.delete(requestId);
         reject(new NativeBridgeError("timeout", "The native request timed out."));
       }, timeoutMs);
-      this.pending.set(requestId, { protocol, resolve, reject, timer });
+      const requestState = { protocol, resolve, reject, timer };
+      this.pending.set(requestId, requestState);
       try {
-        this.channel.postMessage(request);
+        const reply = this.channel.postMessage(request);
+        if (reply && typeof reply.then === "function") {
+          Promise.resolve(reply).then(
+            result => {
+              if (this.pending.get(requestId) === requestState) {
+                this.handleMessage(result, requestId);
+              }
+            },
+            error => {
+              const pending = this.pending.get(requestId);
+              if (pending === requestState) {
+                clearTimeout(pending.timer);
+                this.pending.delete(requestId);
+                pending.reject(new NativeBridgeError("transport_error", String(error)));
+              }
+            }
+          );
+        }
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(requestId);
@@ -75,7 +93,7 @@ export class ShellClient {
     });
   }
 
-  handleMessage(result) {
+  handleMessage(result, expectedRequestId = null) {
     if (typeof result === "string") {
       try {
         result = JSON.parse(result);
@@ -84,6 +102,7 @@ export class ShellClient {
       }
     }
     if (!result || typeof result !== "object" || typeof result.requestId !== "string" ||
+        (expectedRequestId !== null && result.requestId !== expectedRequestId) ||
         typeof result.protocol !== "string" || typeof result.ok !== "boolean" ||
         !Object.hasOwn(result, "data") || !Object.hasOwn(result, "error")) {
       return;
@@ -109,7 +128,7 @@ export class ShellClient {
       return;
     }
     this.disposed = true;
-    this.channel?.removeEventListener("message", this.onMessage);
+    this.channel?.removeEventListener?.("message", this.onMessage);
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer);
       pending.reject(new NativeBridgeError("disposed", "The native client is disposed."));

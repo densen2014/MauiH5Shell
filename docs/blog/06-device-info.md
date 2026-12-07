@@ -1,6 +1,6 @@
 # 第 6 篇：从设备信息完成第一次调用
 
-第五篇定义了请求和结果，本篇在 Windows 和 Android 上把它们接起来，让网页查询实际支持的能力和设备信息。这里保留 FichUp 的 `scheme://` 请求及 `fichup:native-result` 结果格式，使用平台消息通道传输，不通过 `location.href` 导航。
+第五篇定义了请求和结果，本篇在 Windows、Android 和 Apple 平台上把它们接起来，让网页查询实际支持的能力和设备信息。这里保留 FichUp 的 `scheme://` 请求及 `fichup:native-result` 结果格式，使用平台消息通道传输，不通过 `location.href` 导航。
 
 ## 1. 为什么选择消息通道？
 
@@ -45,6 +45,8 @@ private void OnBridgeNavigationCompleted(
 
 Android 使用 AndroidX WebKit 的 `AddWebMessageListener` 注入 `window.MauiH5Shell`。允许来源设置为首页的 HTTPS origin；系统回调提供真实的 `sourceOrigin` 和 `isMainFrame`，只有主框架且来源与当前页面均同源时才处理。结果通过回调提供的 `JavaScriptReplyProxy` 返回发送该请求的框架。首次加载前先注册监听，首页设置改变后先更新监听规则，再加载新首页。系统 WebView 不支持 `WEB_MESSAGE_LISTENER` 时显示通道不可用，不能退回未经来源验证的 JavaScript 接口。
 
+Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并直接回复发起调用的 JavaScript Promise。注册在页面内容世界，回调检查 `FrameInfo.MainFrame`、系统提供的 `SecurityOrigin`、当前 WebView 及首页来源；处理器替换时移除旧注册。低敏感设备信息不依赖网页提供的来源字符串。要开放扫码等异步能力，仍须额外验证请求与当前文档生命周期、授权及取消，不能仅凭同源检查。
+
 ## 3. 注册两项真实能力
 
 白名单现在只有 `getapis` 与 `deviceinfo`。前者返回当前注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本：
@@ -85,6 +87,6 @@ window.chrome.webview.postMessage(
 
 核心测试覆盖不同端口、假冒域名、非 HTTPS 地址和凭据。部署时还需用同源页面、跨域页面、iframe、重定向及导航重叠实际验证。可信站点仍可能存在 XSS，敏感操作不能仅靠同源检查；扫码、通知和打印还需要适当授权、参数校验及用户确认。
 
-本章实现 Windows 和 Android 的低敏感设备信息通道；Apple 平台的来源验证及后续设备能力仍要逐项实现。
+本章实现各平台的低敏感设备信息通道；后续设备能力仍要逐项实现。
 
 [返回系列总序](00-foreword.md)
