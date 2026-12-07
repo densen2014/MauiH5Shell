@@ -9,6 +9,8 @@
                 <Button x:Name="ScanButton" Text="Scan for devices" Clicked="OnScanClicked" />
                 <Label x:Name="DeviceLabel" Text="Device" />
                 <Picker x:Name="DevicePicker" />
+                <Label x:Name="ReceiptLabel" Text="Receipt text (printable ASCII)" />
+                <Editor x:Name="ReceiptEditor" Text="TEST RECEIPT" AutoSize="TextChanges" MaxLength="4096" />
                 <Label x:Name="StatusLabel" IsVisible="False" />
                 <Button x:Name="PrintButton" Text="Connect and print test receipt" Clicked="OnPrintClicked" IsEnabled="False" />
                 <Button x:Name="CloseButton" Text="Close" Clicked="OnCloseClicked" />

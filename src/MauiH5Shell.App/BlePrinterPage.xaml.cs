@@ -23,7 +23,8 @@ public partial class BlePrinterPage : ContentPage
         Title = Text("蓝牙打印机", "Impresora Bluetooth", "Bluetooth printer");
         ScanButton.Text = Text("搜索设备", "Buscar dispositivos", "Scan for devices");
         DeviceLabel.Text = Text("设备", "Dispositivo", "Device");
-        PrintButton.Text = Text("连接并打印测试小票", "Conectar e imprimir prueba", "Connect and print test receipt");
+        ReceiptLabel.Text = Text("小票内容（可打印 ASCII）", "Texto del recibo (ASCII imprimible)", "Receipt text (printable ASCII)");
+        PrintButton.Text = Text("连接并打印小票", "Conectar e imprimir recibo", "Connect and print receipt");
         CloseButton.Text = Text("关闭", "Cerrar", "Close");
 #if !ANDROID
         ScanButton.IsEnabled = false;
@@ -97,6 +98,17 @@ public partial class BlePrinterPage : ContentPage
             return;
         }
 
+        byte[] bytes;
+        try
+        {
+            bytes = PrintableReceipt.Build(ReceiptEditor.Text);
+        }
+        catch (ArgumentException)
+        {
+            await DisplayAlertAsync(Title, Text("请输入不超过 4096 字符的可打印 ASCII 内容。", "Introduzca hasta 4096 caracteres ASCII imprimibles.", "Enter up to 4096 printable ASCII characters."), "OK");
+            return;
+        }
+
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         operation = cancellation;
         SetBusy(true);
@@ -134,7 +146,7 @@ public partial class BlePrinterPage : ContentPage
             }
             cancellation.Token.ThrowIfCancellationRequested();
             var confirmed = await DisplayAlertAsync(Title,
-                Text("确认向所选特征发送测试小票？", "¿Enviar una prueba a la característica seleccionada?", "Send a test receipt to the selected characteristic?"),
+                Text("确认向所选特征发送小票？", "¿Enviar el recibo a la característica seleccionada?", "Send the receipt to the selected characteristic?"),
                 Text("发送", "Enviar", "Send"), Text("取消", "Cancelar", "Cancel"));
             if (!confirmed)
             {
@@ -143,7 +155,6 @@ public partial class BlePrinterPage : ContentPage
             cancellation.Token.ThrowIfCancellationRequested();
             var characteristicToWrite = candidates[index];
             characteristicToWrite.WriteType = CharacteristicWriteType.WithResponse;
-            var bytes = new EscPosReceipt().Align(ReceiptAlignment.Center).Line("TEST RECEIPT").Feed(3).ToArray();
             await writer.SendAsync(bytes, 20, async (chunk, token) =>
             {
                 var result = await MainThread.InvokeOnMainThreadAsync(() => characteristicToWrite.WriteAsync(chunk.ToArray(), token));
@@ -215,6 +226,7 @@ public partial class BlePrinterPage : ContentPage
 #endif
         CloseButton.IsEnabled = !busy;
         DevicePicker.IsEnabled = !busy;
+        ReceiptEditor.IsEnabled = !busy;
     }
 
     private string Text(string chinese, string spanish, string english)

@@ -43,7 +43,7 @@ for (var offset = 0; offset < payload.Length; offset += maximumChunkSize)
 
 ## 2. 搜索并连接设备
 
-Android 版本使用 `Plugin.BLE`。Android 12 及以上请求附近设备的扫描和连接权限，旧版本请求位置权限；应用仅在用户点击搜索后扫描。搜索结果显示设备名称和 ID，选择设备后连接，枚举服务及其可响应写入的特征。用户需要对照打印机文档选择服务 UUID 和特征 UUID，并确认发送测试票，不能把任意可写特征都当作打印机。
+Android 版本使用 `Plugin.BLE`。Android 12 及以上请求附近设备的扫描和连接权限，旧版本请求位置权限；应用仅在用户点击搜索后扫描。搜索结果显示设备名称和 ID，选择设备后连接，枚举服务及其可响应写入的特征。用户需要对照打印机文档选择服务 UUID 和特征 UUID，并确认发送小票，不能把任意可写特征都当作打印机。页面允许输入最多 4096 字符的可打印 ASCII；它使用第十一篇的 `PrintableReceipt.Build` 生成数据，不支持中文或直接输入控制命令。
 
 ```csharp
 characteristic.WriteType = CharacteristicWriteType.WithResponse;
