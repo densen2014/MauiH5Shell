@@ -178,6 +178,8 @@ public partial class MainPage : ContentPage
         speechCancellation?.Cancel();
 #if WINDOWS
         bridgeSpeechCancellation?.Cancel();
+#elif ANDROID || IOS || MACCATALYST
+        mobileSpeechCancellation?.Cancel();
 #endif
     }
 
@@ -248,6 +250,8 @@ public partial class MainPage : ContentPage
         speechCancellation?.Cancel();
 #if WINDOWS
         bridgeSpeechCancellation?.Cancel();
+#elif ANDROID || IOS || MACCATALYST
+        mobileSpeechCancellation?.Cancel();
 #endif
         base.OnDisappearing();
     }
@@ -276,6 +280,9 @@ public partial class MainPage : ContentPage
         }
 
         homeUrl = address!.AbsoluteUri;
+#if ANDROID || IOS || MACCATALYST
+        InvalidateMobileRequests();
+#endif
         Preferences.Default.Set(HomePreferenceKey, homeUrl);
         invalidSavedHome = false;
 #if ANDROID
@@ -286,6 +293,9 @@ public partial class MainPage : ContentPage
 
     private void OnNavigating(object? sender, WebNavigatingEventArgs e)
     {
+#if ANDROID || IOS || MACCATALYST
+        InvalidateMobileRequests();
+#endif
         if (!WebAddress.TryParseHttps(e.Url, out _))
         {
             e.Cancel = true;

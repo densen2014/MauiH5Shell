@@ -16,6 +16,7 @@ public partial class MainPage
 
     private void OnAppleBridgeHandlerChanged(object? sender, EventArgs e)
     {
+        InvalidateMobileRequests();
         if (appleBridgeController is not null)
         {
             appleBridgeController.RemoveScriptMessageHandler("MauiH5Shell", WKContentWorld.Page);
@@ -55,13 +56,21 @@ public partial class MainPage
             }
 
             if (message.Body is not NSString body ||
-                !NativeProtocol.TryParse(body.ToString(), NativeDeviceBridge.SupportedProtocols, out var request, out _))
+                !NativeProtocol.TryParse(body.ToString(), MobileProtocols, out var request, out _))
             {
                 replyHandler(null!, new NSString("Invalid native request."));
                 return;
             }
 
-            replyHandler(new NSString(NativeDeviceBridge.Handle(request!).ToJson()), null!);
+            if (request!.Protocol is "tts" or "bridgeack")
+            {
+                owner.HandleMobileSpeech(request,
+                    json => replyHandler(new NSString(json), null!),
+                    () => owner.appleBridgeController == controller && TrustedOrigin.Matches(view.Url?.AbsoluteString, owner.homeUrl));
+                return;
+            }
+
+            replyHandler(new NSString(NativeDeviceBridge.Handle(request, MobileFeatures).ToJson()), null!);
         }
     }
 }

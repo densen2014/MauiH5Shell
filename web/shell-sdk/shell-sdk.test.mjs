@@ -178,6 +178,39 @@ test("stale speech messages cannot affect a reused request ID", async () => {
   client.dispose();
 });
 
+test("supports two-phase speech over an Apple promise channel", async () => {
+  let session;
+  const channel = {
+    postMessage(request) {
+      const url = new URL(request);
+      const requestId = url.searchParams.get("requestId");
+      if (url.protocol === "tts:") {
+        session = url.searchParams.get("session");
+        return Promise.resolve(JSON.stringify({
+          type: "bridge-challenge", protocol: "tts", requestId, session, challenge: "C".repeat(64)
+        }));
+      }
+      assert.equal(url.protocol, "bridgeack:");
+      return Promise.resolve(JSON.stringify({ protocol: "tts", requestId, session, ok: true, data: "spoken", error: null }));
+    }
+  };
+  const client = new ShellClient({ channel, createId: () => "apple-speech" });
+  assert.equal(await client.call("tts", { payload: "hello" }), "spoken");
+  client.dispose();
+});
+
+test("supports two-phase speech over Android string messages", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "android-speech" });
+  const pending = client.call("tts", { payload: "hello" });
+  const session = new URL(channel.messages[0]).searchParams.get("session");
+  channel.respond(JSON.stringify({ type: "bridge-challenge", protocol: "tts", requestId: "android-speech", session, challenge: "D".repeat(64) }));
+  assert.equal(channel.messages.length, 2);
+  channel.respond(JSON.stringify({ protocol: "tts", requestId: "android-speech", session, ok: true, data: "spoken", error: null }));
+  assert.equal(await pending, "spoken");
+  client.dispose();
+});
+
 test("handles transport exceptions without retaining pending requests", async () => {
   const channel = new FakeChannel();
   channel.postMessage = () => { throw new Error("offline"); };

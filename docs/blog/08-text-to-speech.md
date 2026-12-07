@@ -1,6 +1,6 @@
 # 第 8 篇：让应用开口说话
 
-操作员双手忙碌时，系统语音可以补充视觉提示。FichUp 的 `tts://` 最终调用 MAUI 的 `TextToSpeech.Default.SpeakAsync`；这一篇先从原生按钮演示朗读和停止，再在 Windows 消息桥中接入 H5 朗读。
+操作员双手忙碌时，系统语音可以补充视觉提示。FichUp 的 `tts://` 最终调用 MAUI 的 `TextToSpeech.Default.SpeakAsync`；这一篇先从原生按钮演示朗读和停止，再通过各平台消息桥接入 H5 朗读。
 
 ## 1. 约束输入
 
@@ -45,7 +45,7 @@ Android 清单增加 `android.intent.action.TTS_SERVICE` 的包可见性声明�
 
 ## 3. 从网页安全调用
 
-Windows 能力列表额外包含 `tts`。网页使用第十三篇的 SDK，先检查能力，再发送要朗读的短句：
+能力列表包含 `tts`。网页使用第十三篇的 SDK，先检查能力，再发送要朗读的短句：
 
 ```javascript
 const capabilities = await client.call("getapis");
@@ -62,7 +62,7 @@ if (capabilities.features.includes("tts")) {
 
 为了避免同源页面导航后排队的旧请求触发朗读，SDK 为每次朗读生成随机会话标识。原生端生成一次性随机挑战并发回网页，只有仍持有原请求和会话标识的 SDK 才确认挑战；原生端绑定导航代次、校验时限并只接受一次确认。导航开始时清除挑战、取消正在进行的网页朗读，也不向新页面发送旧结果。这些检查并不能防止受信站点本身的 XSS；网页应避免朗读敏感内容，并自行限制调用频率。
 
-`web/demo/speech.html` 展示能力检查和调用。SDK 默认 15 秒超时，较长朗读示例显式使用 120 秒；超时并不保证系统语音已停止。目前 H5 朗读只在 Windows 注册，Android 和 Apple 平台只提供原生按钮。
+`web/demo/speech.html` 展示能力检查和调用。SDK 默认 15 秒超时，较长朗读示例显式使用 120 秒；超时并不保证系统语音已停止。Android 和 Apple 分别通过框架绑定的消息回复通道传递挑战及结果。
 
 ## 4. 验证
 

@@ -45,11 +45,11 @@ private void OnBridgeNavigationCompleted(
 
 Android 使用 AndroidX WebKit 的 `AddWebMessageListener` 注入 `window.MauiH5Shell`。允许来源设置为首页的 HTTPS origin；系统回调提供真实的 `sourceOrigin` 和 `isMainFrame`，只有主框架且来源与当前页面均同源时才处理。结果通过回调提供的 `JavaScriptReplyProxy` 返回发送该请求的框架。首次加载前先注册监听，首页设置改变后先更新监听规则，再加载新首页。系统 WebView 不支持 `WEB_MESSAGE_LISTENER` 时显示通道不可用，不能退回未经来源验证的 JavaScript 接口。
 
-Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并直接回复发起调用的 JavaScript Promise。注册在页面内容世界，回调检查 `FrameInfo.MainFrame`、系统提供的 `SecurityOrigin`、当前 WebView 及首页来源；处理器替换时移除旧注册。低敏感设备信息不依赖网页提供的来源字符串。要开放扫码等异步能力，仍须额外验证请求与当前文档生命周期、授权及取消，不能仅凭同源检查。
+Apple 的 `WKWebView` 使用 `IWKScriptMessageHandlerWithReply` 接收消息并直接回复发起调用的 JavaScript Promise。注册在页面内容世界，回调检查 `FrameInfo.MainFrame`、系统提供的 `SecurityOrigin`、当前 WebView 及首页来源；处理器替换时移除旧注册。低敏感设备信息不依赖网页提供的来源字符串。异步能力仍须额外验证请求与当前文档生命周期、授权及取消，不能仅凭同源检查。
 
 ## 3. 注册两项真实能力
 
-本篇先介绍 `getapis` 与 `deviceinfo`。前者返回当前平台实际注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本；第八篇为 Windows 额外添加 `tts`：
+本篇先介绍 `getapis` 与 `deviceinfo`。前者返回当前平台实际注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本；第八篇额外添加 `tts`：
 
 ```csharp
 new

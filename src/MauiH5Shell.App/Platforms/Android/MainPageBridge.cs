@@ -14,6 +14,7 @@ public partial class MainPage
 
     private void OnAndroidBridgeHandlerChanged(object? sender, EventArgs e)
     {
+        InvalidateMobileRequests();
         if (androidBridgeView is not null && WebViewFeature.IsFeatureSupported("WEB_MESSAGE_LISTENER"))
         {
             WebViewCompat.RemoveWebMessageListener(androidBridgeView, "MauiH5Shell");
@@ -61,13 +62,20 @@ public partial class MainPage
                 return;
             }
 
-            if (!NativeProtocol.TryParse(message.Data, NativeDeviceBridge.SupportedProtocols, out var request, out var error))
+            if (!NativeProtocol.TryParse(message.Data, MobileProtocols, out var request, out var error))
             {
                 owner.ShowStatus(owner.Text("原生请求无效：", "Solicitud nativa no válida: ", "Invalid native request: ") + error);
                 return;
             }
 
-            replyProxy.PostMessage(NativeDeviceBridge.Handle(request!).ToJson());
+            if (request!.Protocol is "tts" or "bridgeack")
+            {
+                owner.HandleMobileSpeech(request, replyProxy.PostMessage, () =>
+                    owner.androidBridgeView == view && TrustedOrigin.Matches(view.Url, owner.homeUrl));
+                return;
+            }
+
+            replyProxy.PostMessage(NativeDeviceBridge.Handle(request, MobileFeatures).ToJson());
         }
     }
 }

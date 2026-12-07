@@ -152,16 +152,12 @@ public partial class MainPage
 
     private void StartSpeechChallenge(CoreWebView2 sender, NativeRequest request)
     {
-        if (!request.Parameters.TryGetValue("session", out var session) || !Guid.TryParseExact(session, "N", out _) ||
-            !SpeechText.IsValid(request.Payload) ||
-            request.Parameters.Keys.Any(key => !key.Equals("requestId", StringComparison.OrdinalIgnoreCase) &&
-                !key.Equals("session", StringComparison.OrdinalIgnoreCase) &&
-                !key.Equals("voice", StringComparison.OrdinalIgnoreCase)) ||
-            (request.Parameters.TryGetValue("voice", out var voice) && voice.Length > 64))
+        if (!BridgeSpeechRequest.IsValid(request))
         {
             SendSpeechResult(sender, request, false, "Invalid speech request.");
             return;
         }
+        var session = request.Parameters["session"];
         try
         {
             var challenge = bridgeChallenges.Create(request, bridgeGeneration, DateTimeOffset.UtcNow);

@@ -5,7 +5,7 @@
 ## 当前状态
 
 目前已有基础 WebView 页面、首页地址设置、HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。
-已增加 FichUp 风格的协议解析和结果模型，并为 Windows、Android、iOS 和 Mac Catalyst 实现设备信息消息通道，支持 `getapis` 和 `deviceinfo`；Android 需要支持 Web Message Listener 的系统 WebView。Windows 还通过文档会话挑战向 H5 开放 `tts`；扫码和提醒尚未向 H5 开放。原生界面提供相机及键盘输入扫码、朗读和 Android/iOS 多条一次性提醒；ESC/POS 核心支持 ASCII 文本、内置二维码、RGBA 转黑白点阵及栅格图像命令，Windows 和 Android 原生界面可向用户确认的本地 IPv4 目标发送测试票。Android 原生界面可选择 BLE 设备及带响应写入特征并发送测试票；不支持蓝牙经典或仅无响应写入的设备。示例不适合生产使用。
+已增加 FichUp 风格的协议解析和结果模型，并为 Windows、Android、iOS 和 Mac Catalyst 实现设备信息与朗读消息通道，支持 `getapis`、`deviceinfo` 和 `tts`；Android 需要支持 Web Message Listener 的系统 WebView。H5 朗读使用文档会话挑战；扫码和提醒尚未向 H5 开放。原生界面提供相机及键盘输入扫码、朗读和 Android/iOS 多条一次性提醒；ESC/POS 核心支持 ASCII 文本、内置二维码、RGBA 转黑白点阵及栅格图像命令，Windows 和 Android 原生界面可向用户确认的本地 IPv4 目标发送测试票。Android 原生界面可选择 BLE 设备及带响应写入特征并发送测试票；不支持蓝牙经典或仅无响应写入的设备。示例不适合生产使用。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
