@@ -1,35 +1,53 @@
 using System.Globalization;
+using MauiH5Shell.Core.Navigation;
 
 namespace MauiH5Shell.App;
 
 public partial class MainPage : ContentPage
 {
-    private const string HomeUrl = "https://example.com/";
+    private const string DefaultHomeUrl = "https://example.com/";
+    private const string HomePreferenceKey = "home_url";
+    private string homeUrl = DefaultHomeUrl;
+    private string? pendingUrl;
+    private bool invalidSavedHome;
+    private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     public MainPage()
     {
         InitializeComponent();
 
-        switch (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
+        switch (language)
         {
             case "zh":
                 BackButton.Text = "返回";
                 RefreshButton.Text = "刷新";
                 HomeButton.Text = "首页";
+                SettingsButton.Text = "设置";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
                 RefreshButton.Text = "Actualizar";
                 HomeButton.Text = "Inicio";
+                SettingsButton.Text = "Ajustes";
                 break;
             default:
                 BackButton.Text = "Back";
                 RefreshButton.Text = "Refresh";
                 HomeButton.Text = "Home";
+                SettingsButton.Text = "Settings";
                 break;
         }
 
-        Browser.Source = HomeUrl;
+        var savedUrl = Preferences.Default.Get(HomePreferenceKey, DefaultHomeUrl);
+        if (WebAddress.TryParseHttps(savedUrl, out var savedAddress))
+        {
+            homeUrl = savedAddress!.AbsoluteUri;
+        }
+        else
+        {
+            invalidSavedHome = true;
+        }
+        Browser.Source = homeUrl;
     }
 
     private void OnBackClicked(object? sender, EventArgs e)
@@ -47,11 +65,84 @@ public partial class MainPage : ContentPage
 
     private void OnHomeClicked(object? sender, EventArgs e)
     {
-        Browser.Source = HomeUrl;
+        Browser.Source = homeUrl;
+    }
+
+    private async void OnSettingsClicked(object? sender, EventArgs e)
+    {
+        var value = await DisplayPromptAsync(
+            Text("首页地址", "Dirección de inicio", "Home address"),
+            Text("请输入 HTTPS 地址", "Introduzca una dirección HTTPS", "Enter an HTTPS address"),
+            Text("保存", "Guardar", "Save"),
+            Text("取消", "Cancelar", "Cancel"),
+            initialValue: homeUrl,
+            keyboard: Keyboard.Url);
+        if (value is null)
+        {
+            return;
+        }
+
+        if (!WebAddress.TryParseHttps(value, out var address))
+        {
+            await DisplayAlertAsync(
+                Text("地址无效", "Dirección no válida", "Invalid address"),
+                Text("请输入不含用户名和密码的 HTTPS 地址。", "Introduzca una dirección HTTPS sin credenciales.", "Enter an HTTPS address without credentials."),
+                "OK");
+            return;
+        }
+
+        homeUrl = address!.AbsoluteUri;
+        Preferences.Default.Set(HomePreferenceKey, homeUrl);
+        invalidSavedHome = false;
+        Browser.Source = homeUrl;
+    }
+
+    private void OnNavigating(object? sender, WebNavigatingEventArgs e)
+    {
+        if (!WebAddress.TryParseHttps(e.Url, out _))
+        {
+            e.Cancel = true;
+            ShowStatus(Text("仅允许打开 HTTPS 页面。", "Solo se permiten páginas HTTPS.", "Only HTTPS pages can be opened."));
+            return;
+        }
+
+        pendingUrl = e.Url;
+        StatusLabel.IsVisible = false;
     }
 
     private void OnNavigated(object? sender, WebNavigatedEventArgs e)
     {
         BackButton.IsEnabled = Browser.CanGoBack;
+        if (!string.Equals(pendingUrl, e.Url, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        pendingUrl = null;
+        if (e.Result != WebNavigationResult.Success)
+        {
+            ShowStatus(Text("页面加载失败，请刷新或返回首页。", "No se pudo cargar la página. Actualice o vuelva al inicio.", "Page load failed. Refresh or return home."));
+        }
+        else if (invalidSavedHome)
+        {
+            invalidSavedHome = false;
+            ShowStatus(Text("保存的地址无效，请在设置中重新保存。", "La dirección guardada no es válida; vuelva a guardarla en ajustes.", "The saved address is invalid; save a new one in settings."));
+        }
+    }
+
+    private void ShowStatus(string message)
+    {
+        StatusLabel.Text = message;
+        StatusLabel.IsVisible = true;
+    }
+
+    private string Text(string chinese, string spanish, string english)
+    {
+        return language switch
+        {
+            "zh" => chinese,
+            "es" => spanish,
+            _ => english
+        };
     }
 }
