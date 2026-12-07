@@ -5,7 +5,7 @@ namespace MauiH5Shell.Core.Tests;
 
 public class BridgePrintRequestTests
 {
-    private static readonly IReadOnlySet<string> Protocols = new HashSet<string> { "print" };
+    private static readonly IReadOnlySet<string> Protocols = new HashSet<string> { "print", "printble" };
     private const string Session = "0123456789abcdef0123456789abcdef";
 
     [Theory]
@@ -33,6 +33,15 @@ public class BridgePrintRequestTests
     public void RejectsOversizeReceipt()
     {
         Assert.True(NativeProtocol.TryParse($"print://{new string('A', 4097)}?requestId=1&session={Session}", Protocols, out var request, out _));
+        Assert.False(BridgePrintRequest.IsValid(request!));
+    }
+
+    [Fact]
+    public void ValidatesBleReceiptWithSameRestrictions()
+    {
+        Assert.True(NativeProtocol.TryParse($"printble://ORDER%201?requestId=1&session={Session}", Protocols, out var request, out _));
+        Assert.True(BridgePrintRequest.IsValid(request!));
+        Assert.True(NativeProtocol.TryParse($"printble://ORDER?requestId=1&session={Session}&device=123", Protocols, out request, out _));
         Assert.False(BridgePrintRequest.IsValid(request!));
     }
 }

@@ -104,9 +104,26 @@ await writer.SendAsync(receipt, 20, async (chunk, token) =>
 
 使用 20 字节兼容默认 ATT MTU，不尝试自动协商较大的数据包；逐包等待写入响应，失败不自动重试。连接、发送和退出都需要处理异常，发送结束后主动断开。响应成功表示 GATT 写入被确认，不代表打印机已经出纸。Android 的 `neverForLocation` 扫描声明可能会过滤部分设备，应针对目标设备验证。
 
-此示例仅支持具有带响应写入特征且接受 ESC/POS 数据的 BLE 设备，不支持仅无响应写入、蓝牙经典串口、厂商私有协议，也尚未向 H5 开放。Apple 和 Windows 的 BLE 接入需单独实现。
+此示例仅支持具有带响应写入特征且接受 ESC/POS 数据的 BLE 设备，不支持仅无响应写入、蓝牙经典串口或厂商私有协议。Apple 和 Windows 的 BLE 接入需单独实现。
 
-## 3. 测试
+## 3. 从网页调用
+
+Android 的 `getapis` 返回 `printble` 时，网页可以提交小票文本：
+
+```javascript
+const capabilities = await client.call("getapis");
+if (capabilities.features.includes("printble")) {
+  const result = await client.call("printble", {
+    payload: "ORDER 123\nITEM A  2.00\nTOTAL   2.00",
+    timeoutMs: 120000
+  });
+  console.log(result.sent);
+}
+```
+
+应用使用会话挑战验证请求，并在原生页面预填文本。用户自行搜索和选择设备、选择写入特征并确认发送；网页不能指定设备或写入特征。发送前网页已切换时不执行打印。发送失败可能只写入部分数据，必须先检查打印机再决定是否重试；`sent` 只表示所有 GATT 写入得到响应，不代表已经出纸。网页超时也不能证明打印未发生。完整示例见 `web/demo/print.html`。
+
+## 4. 测试
 
 `BleChunkWriterTests` 检查分包边界、顺序、写入异常、取消、异常后的锁释放和参数校验。这些测试不连接蓝牙设备；实际接入还需验证扫描与授权、特征支持、断线和真实设备的行为。
 

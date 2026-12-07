@@ -12,53 +12,65 @@
 ITEM A  2.00
 TOTAL   2.00</textarea>
   <button id="print" disabled>Print</button>
+  <button id="printble" disabled>Bluetooth print</button>
   <p id="status" role="status"></p>
   <script type="module">
     import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
     const language = navigator.language.toLowerCase();
     const labels = language.startsWith("zh")
-      ? ["打印", "小票内容（可打印 ASCII）", "当前环境不支持网页打印。", "请输入可打印的 ASCII 内容。", "数据已发送，请检查打印机。"]
+      ? ["网络打印", "小票内容（可打印 ASCII）", "当前环境不支持网页打印。", "请输入可打印的 ASCII 内容。", "数据已发送，请检查打印机。", "蓝牙打印", "打印"]
       : language.startsWith("es")
-        ? ["Imprimir", "Texto del recibo (ASCII imprimible)", "La impresión web no está disponible.", "Introduzca texto ASCII imprimible.", "Datos enviados. Compruebe la impresora."]
-        : ["Print", "Receipt text (printable ASCII)", "Web printing is unavailable.", "Enter printable ASCII text.", "Data sent. Check the printer."];
+        ? ["Imprimir por red", "Texto del recibo (ASCII imprimible)", "La impresión web no está disponible.", "Introduzca texto ASCII imprimible.", "Datos enviados. Compruebe la impresora.", "Imprimir por Bluetooth", "Imprimir"]
+        : ["Network print", "Receipt text (printable ASCII)", "Web printing is unavailable.", "Enter printable ASCII text.", "Data sent. Check the printer.", "Bluetooth print", "Print"];
     document.documentElement.lang = language.startsWith("zh") ? "zh" : language.startsWith("es") ? "es" : "en";
-    document.title = document.getElementById("title").textContent = labels[0];
+    document.title = document.getElementById("title").textContent = labels[6];
     document.getElementById("label").textContent = labels[1];
     const button = document.getElementById("print");
+    const bleButton = document.getElementById("printble");
     const receipt = document.getElementById("receipt");
     const status = document.getElementById("status");
     button.textContent = labels[0];
+    bleButton.textContent = labels[5];
+    let features = [];
+    function updateButtons(busy = false) {
+      button.disabled = busy || !features.includes("print");
+      bleButton.disabled = busy || !features.includes("printble");
+    }
     let client;
     async function initialize() {
       client = new ShellClient();
       const current = client;
-      button.disabled = true;
+      features = [];
+      updateButtons();
       try {
         const capabilities = await current.call("getapis");
         if (client !== current) return;
-        button.disabled = !capabilities.features.includes("print");
-        status.textContent = button.disabled ? labels[2] : "";
+        features = capabilities.features;
+        updateButtons();
+        status.textContent = button.disabled && bleButton.disabled ? labels[2] : "";
       } catch (error) {
         if (client === current) status.textContent = error.code === "unavailable" ? labels[2] : error.message;
       }
     }
-    button.onclick = async () => {
+    async function print(protocol) {
       if (!receipt.value.trim() || /[^\x20-\x7e\n]/.test(receipt.value)) {
         status.textContent = labels[3];
         return;
       }
-      button.disabled = true;
+      updateButtons(true);
       status.textContent = "";
       const current = client;
       try {
-        await current.call("print", { payload: receipt.value, timeoutMs: 120000 });
+        await current.call(protocol, { payload: receipt.value, timeoutMs: 120000 });
         if (client === current) status.textContent = labels[4];
       } catch (error) {
         if (client === current) status.textContent = error.message;
       } finally {
-        if (client === current) button.disabled = false;
+        if (client === current) updateButtons();
       }
-    };
+    }
+    button.onclick = () => print("print");
+    bleButton.onclick = () => print("printble");
     window.addEventListener("pagehide", () => { client?.dispose(); client = null; });
     window.addEventListener("pageshow", event => { if (event.persisted) initialize(); });
     initialize();

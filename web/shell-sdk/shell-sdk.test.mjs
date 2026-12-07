@@ -268,23 +268,25 @@ test("reminders use a session-bound challenge and return the scheduled ID", asyn
   client.dispose();
 });
 
-test("print challenges are bound to the current session", async () => {
+for (const protocol of ["print", "printble"]) {
+test(`${protocol} challenges are bound to the current session`, async () => {
   const channel = new FakeChannel();
   let id = 0;
   const client = new ShellClient({ channel, createId: () => String(++id) });
-  const pending = client.call("print", { payload: "ORDER 1\nITEM" });
+  const pending = client.call(protocol, { payload: "ORDER 1\nITEM" });
   const request = new URL(channel.messages[0]);
   const session = request.searchParams.get("session");
-  await assert.rejects(client.call("print", { parameters: { session: "override" } }), { code: "invalid_request" });
-  channel.respond({ type: "bridge-challenge", protocol: "print", requestId: "1", session: "old", challenge: "A".repeat(64) });
+  await assert.rejects(client.call(protocol, { parameters: { session: "override" } }), { code: "invalid_request" });
+  channel.respond({ type: "bridge-challenge", protocol, requestId: "1", session: "old", challenge: "A".repeat(64) });
   assert.equal(channel.messages.length, 1);
-  channel.respond({ type: "bridge-challenge", protocol: "print", requestId: "1", session, challenge: "A".repeat(64) });
+  channel.respond({ type: "bridge-challenge", protocol, requestId: "1", session, challenge: "A".repeat(64) });
   assert.equal(channel.messages.length, 2);
-  channel.respond({ protocol: "print", requestId: "1", session: "old", ok: true, data: { sent: true }, error: null });
-  channel.respond({ protocol: "print", requestId: "1", session, ok: true, data: { sent: true }, error: null });
+  channel.respond({ protocol, requestId: "1", session: "old", ok: true, data: { sent: true }, error: null });
+  channel.respond({ protocol, requestId: "1", session, ok: true, data: { sent: true }, error: null });
   assert.deepEqual(await pending, { sent: true });
   client.dispose();
 });
+}
 
 test("handles transport exceptions without retaining pending requests", async () => {
   const channel = new FakeChannel();

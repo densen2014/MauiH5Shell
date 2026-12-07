@@ -15,8 +15,8 @@ namespace MauiH5Shell.App;
 public partial class MainPage
 {
 #if ANDROID
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print" };
-    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "bridgeack" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "bridgeack" };
     private bool reminderPromptActive;
 #elif IOS
     private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder" };
@@ -39,7 +39,7 @@ public partial class MainPage
 
     private void HandleMobileOperation(NativeRequest request, Action<string> reply, Func<bool> isTrusted)
     {
-        if (request.Protocol is "tts" or "scan" or "reminder" or "print")
+        if (request.Protocol is "tts" or "scan" or "reminder" or "print" or "printble")
         {
             if (request.Protocol == "tts" && !BridgeSpeechRequest.IsValid(request))
             {
@@ -60,7 +60,7 @@ public partial class MainPage
             }
 #endif
 #if ANDROID
-            if (request.Protocol == "print" && !BridgePrintRequest.IsValid(request))
+            if (request.Protocol is "print" or "printble" && !BridgePrintRequest.IsValid(request))
             {
                 reply(PrintResult(request, false, "Invalid print request."));
                 return;
@@ -87,7 +87,7 @@ public partial class MainPage
                 {
                     "scan" => ScanResult(request, null, "Too many pending native requests."),
 #if ANDROID
-                    "print" => PrintResult(request, false, "Too many pending native requests."),
+                    "print" or "printble" => PrintResult(request, false, "Too many pending native requests."),
 #endif
 #if ANDROID || IOS
                     "reminder" => ReminderResult(request, null, "Too many pending native requests."),
@@ -105,7 +105,7 @@ public partial class MainPage
             return;
         }
 #if ANDROID
-        if (original.Protocol == "print")
+        if (original.Protocol is "print" or "printble")
         {
             _ = PrintFromMobileBridgeAsync(original, mobileGeneration, reply, isTrusted);
         }

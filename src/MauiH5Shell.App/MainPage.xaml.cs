@@ -264,10 +264,9 @@ public partial class MainPage : ContentPage
 
     private async void OnBlePrinterClicked(object? sender, EventArgs e)
     {
-        BlePrinterButton.IsEnabled = false;
         try
         {
-            await Navigation.PushModalAsync(new NavigationPage(new BlePrinterPage()));
+            await OpenBlePrinterAsync(null, null);
         }
         catch (Exception exception)
         {
@@ -275,9 +274,28 @@ public partial class MainPage : ContentPage
             await DisplayAlertAsync(Text("无法打开打印机", "No se puede abrir la impresora", "Cannot open printer"),
                 Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."), "OK");
         }
+    }
+
+    private async Task<NetworkPrintOutcome> OpenBlePrinterAsync(string? receipt, Func<bool>? maySubmit)
+    {
+        if (printerOpen)
+        {
+            throw new InvalidOperationException("Printer is busy.");
+        }
+        printerOpen = true;
+        BlePrinterButton.IsEnabled = false;
+        PrinterButton.IsEnabled = false;
+        try
+        {
+            var page = new BlePrinterPage(receipt, maySubmit);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+            return await page.Result;
+        }
         finally
         {
             BlePrinterButton.IsEnabled = true;
+            PrinterButton.IsEnabled = true;
+            printerOpen = false;
         }
     }
 

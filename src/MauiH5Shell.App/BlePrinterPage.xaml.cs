@@ -12,14 +12,26 @@ public partial class BlePrinterPage : ContentPage
 {
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
     private CancellationTokenSource? operation = null;
+    private readonly TaskCompletionSource<NetworkPrintOutcome> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Func<bool>? maySubmit;
+    private bool sent = false;
+    private bool uncertain = false;
+    private bool closing;
 #if ANDROID
     private readonly List<IDevice> devices = [];
     private readonly BleChunkWriter writer = new();
 #endif
 
-    public BlePrinterPage()
+    internal Task<NetworkPrintOutcome> Result => completion.Task;
+
+    public BlePrinterPage(string? receipt = null, Func<bool>? maySubmit = null)
     {
         InitializeComponent();
+        this.maySubmit = maySubmit;
+        if (receipt is not null)
+        {
+            ReceiptEditor.Text = receipt;
+        }
         Title = Text("蓝牙打印机", "Impresora Bluetooth", "Bluetooth printer");
         ScanButton.Text = Text("搜索设备", "Buscar dispositivos", "Scan for devices");
         DeviceLabel.Text = Text("设备", "Dispositivo", "Device");
@@ -97,6 +109,11 @@ public partial class BlePrinterPage : ContentPage
             await DisplayAlertAsync(Title, Text("请先选择设备。", "Seleccione un dispositivo.", "Select a device first."), "OK");
             return;
         }
+        if (maySubmit is not null && !maySubmit())
+        {
+            await DisplayAlertAsync(Title, Text("网页已切换，打印请求已失效。", "La página cambió; la solicitud ha caducado.", "The page changed; the print request has expired."), "OK");
+            return;
+        }
 
         byte[] bytes;
         try
@@ -153,16 +170,24 @@ public partial class BlePrinterPage : ContentPage
                 return;
             }
             cancellation.Token.ThrowIfCancellationRequested();
+            if (maySubmit is not null && !maySubmit())
+            {
+                await DisplayAlertAsync(Title, Text("网页已切换，打印请求已失效。", "La página cambió; la solicitud ha caducado.", "The page changed; the print request has expired."), "OK");
+                return;
+            }
             var characteristicToWrite = candidates[index];
             characteristicToWrite.WriteType = CharacteristicWriteType.WithResponse;
             await writer.SendAsync(bytes, 20, async (chunk, token) =>
             {
+                uncertain = true;
                 var result = await MainThread.InvokeOnMainThreadAsync(() => characteristicToWrite.WriteAsync(chunk.ToArray(), token));
                 if (result != 0)
                 {
                     throw new InvalidOperationException($"Bluetooth write failed: {result}.");
                 }
             }, cancellation.Token);
+            sent = true;
+            uncertain = false;
             await DisplayAlertAsync(Title, Text("数据已发送，请检查打印机。", "Datos enviados. Compruebe la impresora.", "Data sent. Check the printer."), "OK");
         }
         catch (Exception exception)
@@ -187,6 +212,14 @@ public partial class BlePrinterPage : ContentPage
             operation = null;
             SetBusy(false);
         }
+        if (sent && maySubmit is not null)
+        {
+            await CloseAsync();
+        }
+        else if (sent)
+        {
+            sent = false;
+        }
 #endif
     }
 
@@ -196,20 +229,51 @@ public partial class BlePrinterPage : ContentPage
         {
             return;
         }
+        await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        if (closing || operation is not null)
+        {
+            return;
+        }
+        closing = true;
         try
         {
             await Navigation.PopModalAsync();
+            completion.TrySetResult(GetOutcome());
         }
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
+            closing = false;
             await DisplayAlertAsync(Title, Text("无法关闭页面。", "No se pudo cerrar la página.", "Could not close the page."), "OK");
         }
     }
 
     protected override bool OnBackButtonPressed()
     {
-        return operation is not null || base.OnBackButtonPressed();
+        if (operation is null)
+        {
+            _ = CloseAsync();
+        }
+        return true;
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (!closing)
+        {
+            operation?.Cancel();
+            completion.TrySetResult(GetOutcome());
+        }
+    }
+
+    private NetworkPrintOutcome GetOutcome()
+    {
+        return sent ? NetworkPrintOutcome.Sent : uncertain ? NetworkPrintOutcome.Uncertain : NetworkPrintOutcome.Cancelled;
     }
 
     protected override void OnDisappearing()
@@ -222,7 +286,7 @@ public partial class BlePrinterPage : ContentPage
     {
 #if ANDROID
         ScanButton.IsEnabled = !busy;
-        PrintButton.IsEnabled = !busy && devices.Count > 0;
+        PrintButton.IsEnabled = !busy && devices.Count > 0 && (!sent || maySubmit is null);
 #endif
         CloseButton.IsEnabled = !busy;
         DevicePicker.IsEnabled = !busy;

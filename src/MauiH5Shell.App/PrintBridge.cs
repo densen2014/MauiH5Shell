@@ -13,7 +13,9 @@ public partial class MainPage
         }
         try
         {
-            var outcome = await OpenNetworkPrinterAsync(request.Payload, maySubmit);
+            var outcome = request.Protocol == "printble"
+                ? await OpenBlePrinterAsync(request.Payload, maySubmit)
+                : await OpenNetworkPrinterAsync(request.Payload, maySubmit);
             return outcome switch
             {
                 NetworkPrintOutcome.Sent => PrintResult(request, true, null),
