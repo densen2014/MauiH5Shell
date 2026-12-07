@@ -5,7 +5,7 @@
 ## 当前状态
 
 目前已有基础 WebView 页面、首页地址设置、HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。
-已增加 FichUp 风格的协议解析和结果模型，但尚未接入 WebView。来源授权、端到端 H5 桥接、扫码、提醒、语音和打印均尚未实现；示例不适合生产使用。
+已增加 FichUp 风格的协议解析和结果模型，并在 Windows 接入同源消息通道，支持 `getapis` 和 `deviceinfo`；Android 和 Apple 平台尚未接入桥接。扫码、提醒、语音和打印均尚未实现；示例不适合生产使用。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
@@ -14,9 +14,9 @@
 - `src/MauiH5Shell.Core`：协议模型、解析规则和其他平台无关的逻辑。
 - `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，覆盖 HTTPS 地址校验和协议解析。
 - `web/shell-sdk`：预留的 H5 桥接 SDK。
-- `web/demo`：预留的开发调试页面。
+- `web/demo`：Windows 消息通道设备信息演示页，需要部署在已配置的 HTTPS 首页同源站点。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
-- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五篇实现了协议模型；后续设备能力文章仍描述实现方案，相关功能尚未接入应用。
+- `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五、六篇实现了协议模型和 Windows 设备信息通道；后续设备能力文章仍描述实现方案，相关功能尚未接入应用。
 - `.github/workflows`：预留的自动化构建和发布流程。
 
 ## 构建

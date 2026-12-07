@@ -1,69 +1,92 @@
 # 第 6 篇：从设备信息完成第一次调用
 
-## 先做一项简单能力
+第五篇定义了请求和结果，本篇先在 Windows 上把它们接起来，让网页查询实际支持的能力和设备信息。这里保留 FichUp 的 `scheme://` 请求及 `fichup:native-result` 结果格式，但**传输改为 WebView2 消息通道**，不是通过 `location.href` 导航。
 
-在接相机之前，先让 H5 询问：“我运行在哪个平台？这个壳支持什么？” 设备信息不需要连接外设，适合用来检验第五篇设计的请求与响应链路。
+## 1. 为什么选择消息通道？
 
-下面是建议的协议；当前工程尚未实现桥接，示例用于说明接下来要建立的接口。
+网页发送：
 
-## 1. 先查能力，再调用功能
+```javascript
+window.chrome.webview.postMessage("deviceinfo://?requestId=req-1");
+```
 
-网页发出 `capabilities.get`，原生端根据当前平台和已注册处理器返回：
+WebView2 的主 WebView `WebMessageReceived` 提供消息文档的 `Source`。原生端只处理主 WebView 的事件，不注册 frame 消息事件；比较消息来源和当前页面的 HTTPS scheme、域名及端口，且必须与设置的首页同源。本篇不在 Android 或 Apple 平台注册桥接，不能把 Windows 实现当成跨平台实现。
 
-```json
+`src/MauiH5Shell.Core/Bridge/TrustedOrigin.cs` 复用 HTTPS 地址检查，并比较规范化主机与有效端口：
+
+```csharp
+return WebAddress.TryParseHttps(source, out var sourceUri) &&
+    WebAddress.TryParseHttps(configuredHome, out var homeUri) &&
+    string.Equals(sourceUri!.IdnHost, homeUri!.IdnHost, StringComparison.OrdinalIgnoreCase) &&
+    sourceUri.Port == homeUri.Port;
+```
+
+例如 `https://example.com:443/a` 与 `https://example.com/` 同源，而 `https://example.com:444/` 和 `https://example.com.evil.test/` 不同源。默认首页只是示例；实际使用时在设置中填入自己控制的 HTTPS 网站。
+
+## 2. 管理导航生命周期
+
+`Platforms/Windows/MainPageBridge.cs` 在 WebView handler 创建后订阅 `CoreWebView2`。主页面导航开始时关闭桥接，只有最新一次导航成功完成且页面同源时才重新开放：
+
+```csharp
+private void OnBridgeNavigationStarting(
+    CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
 {
-  "version": 1,
-  "requestId": "cap-001",
-  "ok": true,
-  "data": {
-    "platform": "Android",
-    "features": ["device.info"]
-  },
-  "error": null
+    bridgePageReady = false;
+    currentNavigationId = args.NavigationId;
+}
+
+private void OnBridgeNavigationCompleted(
+    CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+{
+    if (args.NavigationId == currentNavigationId)
+    {
+        bridgePageReady = args.IsSuccess && TrustedOrigin.Matches(sender.Source, homeUrl);
+    }
 }
 ```
 
-能力列表只列出当前构建实际注册的功能，不能把计划中的扫码或打印提前标为可用。是否已授权、是否连接硬件，必要时应通过单独的状态查询获得。
+处理消息时再次核对来源及当前页面。Windows 中这两项能力同步完成；以后接入异步扫码或打印时，还需在返回前检查导航代次，不能把旧页面的结果发送给新页面。
 
-## 2. 用 MAUI Essentials 读取基础信息
+## 3. 注册两项真实能力
 
-下面的代码展示原生端获取信息的方式，不需要相机或蓝牙权限：
+白名单现在只有 `getapis` 与 `deviceinfo`。前者返回当前注册的名称，后者使用 MAUI Essentials 读取平台、系统版本和应用版本：
 
 ```csharp
-using Microsoft.Maui.ApplicationModel;
-using Microsoft.Maui.Devices;
-
-var info = new
+new
 {
     platform = DeviceInfo.Current.Platform.ToString(),
     osVersion = DeviceInfo.Current.VersionString,
     appVersion = AppInfo.Current.VersionString,
     appBuild = AppInfo.Current.BuildString
-};
+}
 ```
 
-`osVersion` 是系统版本，`appVersion` 是应用版本，二者不能混用。不要为了演示而采集设备唯一标识、通讯录或精确位置。
+`osVersion` 与 `appVersion` 含义不同。这里不采集设备唯一标识，也不申请额外权限。原生端用 `NativeResult.ToJson()` 序列化后调用 `PostWebMessageAsJson`，不拼接执行 JavaScript；失败时以 `ok: false` 返回通用错误。
 
-## 3. 请求如何走完一圈
+## 4. 运行演示
 
-```text
-网页生成 requestId
-    ↓
-平台桥接验证调用来源
-    ↓
-白名单找到 device.info
-    ↓
-读取设备与应用信息
-    ↓
-按 requestId 返回结果
+将 `web/demo/device-info.html` 部署到自己的 HTTPS 站点，并把应用首页设置为该页面。网页先监听 WebView2 消息，再把其结果转换为 FichUp 风格的 DOM 事件：
+
+```javascript
+window.chrome.webview.addEventListener("message", event => {
+  window.dispatchEvent(new CustomEvent("fichup:native-result", {
+    detail: event.data
+  }));
+});
+window.addEventListener("fichup:native-result", ({ detail }) => {
+  console.log(detail.protocol, detail.requestId, detail.ok, detail.data, detail.error);
+});
+window.chrome.webview.postMessage(
+  `deviceinfo://?requestId=${encodeURIComponent(crypto.randomUUID())}`
+);
 ```
 
-网页应先注册结果接收器，再发送请求，并对超时、页面关闭或能力不存在进行处理。不同请求允许并发时，不能把所有响应都交给同一个全局变量。
+点击演示按钮应看到对应结果；在普通浏览器或尚未实现消息通道的平台则显示不可用提示。不要通过 `file://` 打开演示页：本项目只允许 HTTPS 首页，并要求消息同源。
 
-## 4. 体验与测试
+## 5. 检查安全边界
 
-在演示页增加“获取设备信息”按钮，展示平台、系统版本和应用版本。普通浏览器里没有原生桥时，应提示当前环境不支持，而不是抛出未捕获异常。
+核心测试覆盖不同端口、假冒域名、非 HTTPS 地址和凭据。部署时还需用同源页面、跨域页面、iframe、重定向及导航重叠实际验证。可信站点仍可能存在 XSS，敏感操作不能仅靠同源检查；扫码、通知和打印还需要适当授权、参数校验及用户确认。
 
-测试时覆盖：支持与不支持的能力、错误方法名、重复 `requestId`、页面跳转后迟到的结果，以及同源和非同源页面。设备信息只是起点；下一篇开始使用相机权限。
+本章只实现 Windows 的低敏感设备信息通道；Android 和 Apple 平台的来源验证及后续设备能力仍要逐项实现。
 
 [返回系列总序](00-foreword.md)

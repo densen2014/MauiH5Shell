@@ -2,7 +2,7 @@
 
 上一篇我们让应用打开 HTTPS 网页。这一篇先不急着连接相机：先设计网页和原生端说什么、如何对应请求和结果，以及谁有权调用。
 
-本章参考 FichUp 的 `scheme://` 协议和 `fichup:native-result` 事件，先实现平台无关的协议解析和结果模型。它们还不是 WebView 传输层：当前应用不会执行这些请求。
+本章参考 FichUp 的 `scheme://` 协议和 `fichup:native-result` 事件，先实现平台无关的协议解析和结果模型。它们本身不是 WebView 传输层，下一篇会先实现 Windows 的消息通道。
 
 ## 1. 约定一次请求
 
@@ -74,7 +74,7 @@ Console.WriteLine(result.ToJson());
 {"protocol":"deviceinfo","requestId":"req-2","ok":true,"data":{"platform":"Android"},"error":null}
 ```
 
-未来由可信的平台传输层将这个对象交给网页的 `fichup:native-result` 事件。传递给 JavaScript 时必须使用安全的 JSON 序列化，不要把网页提供的字符串直接拼成脚本。
+下一篇由 Windows 平台消息通道把这个对象交给网页的 `fichup:native-result` 事件。传递给 JavaScript 时必须使用安全的 JSON 序列化，不要把网页提供的字符串直接拼成脚本。
 
 ## 4. 信任边界
 
@@ -88,6 +88,6 @@ HTTPS 只是传输加密。授权还需要验证实际发送者的 scheme、host
 dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
 ```
 
-本章完成的是协议模型，不是端到端桥接。后续需要先完成各平台安全传输，再让设备信息等能力对网页可用。
+本章完成的是协议模型，不是端到端桥接。下一篇先完成 Windows 消息传输和设备信息；其他平台的安全传输需要分别实现。
 
 [返回系列总序](00-foreword.md)

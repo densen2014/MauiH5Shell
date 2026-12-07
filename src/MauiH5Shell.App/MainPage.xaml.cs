@@ -15,6 +15,9 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
+#if WINDOWS
+        InitializeWindowsBridge();
+#endif
 
         switch (language)
         {

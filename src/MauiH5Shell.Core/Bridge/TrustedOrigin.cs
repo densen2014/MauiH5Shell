@@ -1,0 +1,14 @@
+using MauiH5Shell.Core.Navigation;
+
+namespace MauiH5Shell.Core.Bridge;
+
+public static class TrustedOrigin
+{
+    public static bool Matches(string? source, string? configuredHome)
+    {
+        return WebAddress.TryParseHttps(source, out var sourceUri) &&
+            WebAddress.TryParseHttps(configuredHome, out var homeUri) &&
+            string.Equals(sourceUri!.IdnHost, homeUri!.IdnHost, StringComparison.OrdinalIgnoreCase) &&
+            sourceUri.Port == homeUri.Port;
+    }
+}
