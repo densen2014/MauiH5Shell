@@ -62,6 +62,36 @@ public class EscPosReceiptTests
         Assert.Equal(before, receipt.ToArray());
     }
 
+    [Fact]
+    public void ProducesRasterCommandWithPaddedRows()
+    {
+        var receipt = new EscPosReceipt().RasterImage(9, 2, [0x80, 0x80, 0x55, 0x00]);
+        Assert.Equal("1B401D7630000200020080805500", Convert.ToHexString(receipt.ToArray()));
+    }
+
+    [Fact]
+    public void RejectsInvalidRasterWithoutModifyingReceipt()
+    {
+        var receipt = new EscPosReceipt();
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.RasterImage(0, 1, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.RasterImage(524281, 1, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.RasterImage(8, 0, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => receipt.RasterImage(8, 65536, []));
+        Assert.Throws<ArgumentException>(() => receipt.RasterImage(9, 2, [0, 0]));
+        Assert.Throws<ArgumentException>(() => receipt.RasterImage(9, 1, [0, 1]));
+        Assert.Equal("1B40", Convert.ToHexString(receipt.ToArray()));
+    }
+
+    [Fact]
+    public void EnforcesRasterReceiptSizeAtomically()
+    {
+        var receipt = new EscPosReceipt().RasterImage(8, EscPosReceipt.MaximumBytes - 10, new byte[EscPosReceipt.MaximumBytes - 10]);
+        Assert.Equal(EscPosReceipt.MaximumBytes, receipt.ToArray().Length);
+        var before = receipt.ToArray();
+        Assert.Throws<InvalidOperationException>(() => receipt.RasterImage(8, 1, [0]));
+        Assert.Equal(before, receipt.ToArray());
+    }
+
     [Theory]
     [InlineData("中文")]
     [InlineData("line\nnext")]

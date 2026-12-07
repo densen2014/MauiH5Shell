@@ -94,6 +94,51 @@ public sealed class EscPosReceipt
         return this;
     }
 
+    public EscPosReceipt RasterImage(int widthPixels, int heightPixels, ReadOnlySpan<byte> packedPixels)
+    {
+        if (widthPixels is < 1 or > 524280)
+        {
+            throw new ArgumentOutOfRangeException(nameof(widthPixels));
+        }
+
+        if (heightPixels is < 1 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(heightPixels));
+        }
+
+        var widthBytes = (widthPixels + 7) / 8;
+        var expectedLength = (long)widthBytes * heightPixels;
+        if (packedPixels.Length != expectedLength)
+        {
+            throw new ArgumentException("Raster data must contain exactly one packed row per image row.", nameof(packedPixels));
+        }
+
+        var paddingBits = (8 - widthPixels % 8) % 8;
+        if (paddingBits != 0)
+        {
+            var paddingMask = (1 << paddingBits) - 1;
+            for (var row = 0; row < heightPixels; row++)
+            {
+                if ((packedPixels[(row + 1) * widthBytes - 1] & paddingMask) != 0)
+                {
+                    throw new ArgumentException("Unused pixels at the end of each row must be white.", nameof(packedPixels));
+                }
+            }
+        }
+
+        if (packedPixels.Length + 8 > MaximumBytes - bytes.Count)
+        {
+            throw new InvalidOperationException("Receipt exceeds the maximum size.");
+        }
+
+        bytes.AddRange([0x1d, 0x76, 0x30, 0x00, (byte)(widthBytes & 0xff), (byte)(widthBytes >> 8), (byte)(heightPixels & 0xff), (byte)(heightPixels >> 8)]);
+        foreach (var value in packedPixels)
+        {
+            bytes.Add(value);
+        }
+        return this;
+    }
+
     public EscPosReceipt Cut()
     {
         Append([0x1d, 0x56, 0x00]);
