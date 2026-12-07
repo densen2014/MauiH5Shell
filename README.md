@@ -6,6 +6,21 @@
 
 目前已有基础 WebView 页面、首页地址设置、HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。
 已增加 FichUp 风格的协议解析和结果模型，并为 Windows、Android、iOS 和 Mac Catalyst 实现消息通道，支持 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android 需要支持 Web Message Listener 的系统 WebView。Android/iOS 还支持经用户确认的 H5 一次性提醒，Windows/Android 支持经用户确认的 H5 网络小票打印，Android 支持经用户确认的 H5 BLE 小票打印。H5 朗读、扫码、提醒和打印使用文档会话挑战。原生界面提供相机及键盘输入扫码、朗读和 Android/iOS 多条一次性提醒；ESC/POS 核心支持 ASCII 文本、内置二维码、RGBA 转黑白点阵及栅格图像命令，Windows 和 Android 原生界面可向用户确认的本地 IPv4 目标发送自定义 ASCII 小票。Android 打印页面由用户选择 BLE 设备及带响应写入特征；不支持蓝牙经典或仅无响应写入的设备。示例不适合生产使用。
+
+## 按章节获取代码
+
+课程快照分支名为 `course/chapter-01` 至 `course/chapter-16`。它们按顺序形成一条历史：每个分支包含上一章的代码，并增加一个该章节的提交。切换前请先保存自己的修改：
+
+```powershell
+git fetch origin
+git switch --track origin/course/chapter-01
+# 完成第一章后，例如切换到第二章
+git switch --track origin/course/chapter-02
+```
+
+切换已在本地创建过的分支时，使用 `git switch course/chapter-02`。需要最新完整样例时，切换到 `course/chapter-16`。这些分支不改变 `main` 的原有历史。
+
+前 15 个分支重现各章原始教学节点；它们的文章和代码是当时的版本，**不包含后续增强**。第 16 章分支收录最新代码和完整修订文章，因此除了键盘扫码枪，还集中包含后续跨平台桥接、H5 能力和打印等完善，变更比单篇大。不能把最新文章里的所有功能当作前面节点已实现。各设备能力和商店发布仍需在目标环境验证，见[系列总序](docs/blog/00-foreword.md)。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
