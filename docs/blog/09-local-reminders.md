@@ -100,7 +100,103 @@ if (!shown)
 
 新提醒使用保留范围 `1000000–1009999`，列表也包含旧版固定 ID `1001`，便于取消旧提醒。其他应用模块应避免占用该范围；ID 分配检查插件能够列出的待发送和已送达通知，但不能发现绕过插件直接创建的通知。应用内部操作通过共享信号量串行化。
 
+`ReminderIds.cs` 定义分配规则：
+
+```csharp
+namespace MauiH5Shell.Core.Reminders;
+
+public static class ReminderIds
+{
+    public const int LegacyId = 1001;
+    public const int FirstId = 1_000_000;
+    public const int LastId = 1_009_999;
+
+    public static bool IsOwned(int id)
+    {
+        return id == LegacyId || id is >= FirstId and <= LastId;
+    }
+
+    public static int Allocate(IEnumerable<int> occupiedIds)
+    {
+        ArgumentNullException.ThrowIfNull(occupiedIds);
+        var occupied = occupiedIds.ToHashSet();
+        for (var id = FirstId; id <= LastId; id++)
+        {
+            if (!occupied.Contains(id))
+            {
+                return id;
+            }
+        }
+
+        throw new InvalidOperationException("No reminder identifiers are available.");
+    }
+}
+```
+
 成功提示用“已提交系统”，不表示通知一定送达。取消前重新检查所选 ID 仍待发送，且检查插件返回值；不调用 `CancelAll()`。调度成功后如果刷新列表失败，界面提示读取失败，不把已提交的提醒误报为未提交；遇到不确定状态应先刷新或查看系统通知，避免重复创建。
+
+`ReminderScheduler.cs` 的完整实现：
+
+```csharp
+#if ANDROID || IOS
+using MauiH5Shell.Core.Reminders;
+using Plugin.LocalNotification;
+using Plugin.LocalNotification.Core.Models;
+
+namespace MauiH5Shell.App;
+
+internal static class ReminderScheduler
+{
+    internal static readonly SemaphoreSlim Gate = new(1, 1);
+
+    internal static async Task<int> ScheduleAsync(string title, string message, DateTimeOffset notifyTime, Func<bool> maySubmit)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            if (!maySubmit())
+            {
+                throw new OperationCanceledException("The document changed.");
+            }
+
+            var service = LocalNotificationCenter.Current;
+            if (!await service.AreNotificationsEnabled() && !await service.RequestNotificationPermission())
+            {
+                throw new PermissionException("Notification permission was not granted.");
+            }
+
+            var scheduled = await service.GetPendingNotificationList();
+            var delivered = await service.GetDeliveredNotificationList();
+            var id = ReminderIds.Allocate(scheduled.Concat(delivered).Select(item => item.NotificationId));
+            if (!maySubmit())
+            {
+                throw new OperationCanceledException("The document changed.");
+            }
+            if (notifyTime <= DateTimeOffset.Now)
+            {
+                throw new InvalidOperationException("The reminder time is no longer in the future.");
+            }
+
+            if (!await service.Show(new NotificationRequest
+            {
+                NotificationId = id,
+                Title = title,
+                Description = message,
+                Schedule = new NotificationRequestSchedule { NotifyTime = notifyTime }
+            }))
+            {
+                throw new InvalidOperationException("The notification scheduler rejected the request.");
+            }
+            return id;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+}
+#endif
+```
 
 ## 4. 从网页创建一次性提醒
 
