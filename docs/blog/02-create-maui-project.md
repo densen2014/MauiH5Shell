@@ -39,6 +39,22 @@ dotnet workload list
 
 根据目标平台准备 Android 17 SDK、模拟器或设备；Apple 平台还需要匹配版本的 Xcode。例如，已发布的 .NET 11 Apple 工作负载 27.2.11039 需要 Xcode 27.2 和 macOS 26.6 或更高版本；不要假定不同 Xcode 和工作负载版本可以混用。具体工作负载安装和配套版本见 [.NET Apple 发行说明](https://github.com/dotnet/macios/releases/tag/dotnet-11.0.1xx-xcode27.2.11039) 和 [.NET MAUI 安装文档](https://learn.microsoft.com/dotnet/maui/get-started/installation)。
 
+## 从空目录创建工程
+
+如果想亲自从头建立工程，先进入一个**新的空目录**，再执行以下命令；已有仓库不要重复运行，以免覆盖现有文件：
+
+```powershell
+dotnet new sln -n MauiH5Shell --format sln
+dotnet new maui -n MauiH5Shell.App -o .\src\MauiH5Shell.App -f net11.0
+dotnet new classlib -n MauiH5Shell.Core -o .\src\MauiH5Shell.Core -f net11.0
+dotnet new xunit -n MauiH5Shell.Core.Tests -o .\tests\MauiH5Shell.Core.Tests -f net11.0
+dotnet sln .\MauiH5Shell.sln add .\src\MauiH5Shell.App\MauiH5Shell.App.csproj .\src\MauiH5Shell.Core\MauiH5Shell.Core.csproj .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
+dotnet add .\src\MauiH5Shell.App\MauiH5Shell.App.csproj reference .\src\MauiH5Shell.Core\MauiH5Shell.Core.csproj
+dotnet add .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj reference .\src\MauiH5Shell.Core\MauiH5Shell.Core.csproj
+```
+
+模板只是起点，生成的包版本及目标框架可能随 SDK 改变；以仓库中的 `global.json` 和工程文件为准，按本文前面的目标 SDK 与最低版本调整。后续章节再添加插件，不要一开始就安装所有设备依赖。
+
 ## 3. 认识工程
 
 打开 `MauiH5Shell.sln`：
