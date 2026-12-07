@@ -17,7 +17,7 @@ public partial class NetworkPrinterPage : ContentPage
         PortLabel.Text = Text("端口", "Puerto", "Port");
         PrintButton.Text = Text("打印测试小票", "Imprimir prueba", "Print test receipt");
         CloseButton.Text = Text("关闭", "Cerrar", "Close");
-#if !WINDOWS
+#if !WINDOWS && !ANDROID
         PrintButton.IsEnabled = false;
         StatusLabel.Text = Text("此平台暂不支持网络打印。", "La impresión de red no está disponible en esta plataforma.", "Network printing is not available on this platform.");
         StatusLabel.IsVisible = true;
@@ -48,6 +48,14 @@ public partial class NetworkPrinterPage : ContentPage
                 return;
             }
 
+#if ANDROID
+            if (OperatingSystem.IsAndroidVersionAtLeast(37) &&
+                await Permissions.RequestAsync<LocalNetworkPermission>() != PermissionStatus.Granted)
+            {
+                await DisplayAlertAsync(Title, Text("请允许局域网访问后重试。", "Permita el acceso a la red local y vuelva a intentarlo.", "Allow local network access and try again."), "OK");
+                return;
+            }
+#endif
             var bytes = new EscPosReceipt()
                 .Align(ReceiptAlignment.Center)
                 .Line("TEST RECEIPT")
@@ -63,7 +71,7 @@ public partial class NetworkPrinterPage : ContentPage
         }
         finally
         {
-#if WINDOWS
+#if WINDOWS || ANDROID
             PrintButton.IsEnabled = true;
 #endif
         }
@@ -91,4 +99,14 @@ public partial class NetworkPrinterPage : ContentPage
             _ => english
         };
     }
+
+#if ANDROID
+    private sealed class LocalNetworkPermission : Permissions.BasePlatformPermission
+    {
+        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
+            OperatingSystem.IsAndroidVersionAtLeast(37)
+                ? [(Android.Manifest.Permission.AccessLocalNetwork, true)]
+                : [];
+    }
+#endif
 }
