@@ -36,6 +36,39 @@ if (candidate <= now)
 
 内容必须非空且不超过 500 字符。校验放在核心库，方便脱离设备测试。
 
+`ReminderValidation.cs` 的完整实现：
+
+```csharp
+namespace MauiH5Shell.Core.Reminders;
+
+public static class ReminderValidation
+{
+    public static bool TryGetTime(DateTime localTime, DateTimeOffset now, TimeZoneInfo zone, out DateTimeOffset result)
+    {
+        result = default;
+        var wallTime = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+        if (zone.IsInvalidTime(wallTime) || zone.IsAmbiguousTime(wallTime))
+        {
+            return false;
+        }
+
+        var candidate = new DateTimeOffset(wallTime, zone.GetUtcOffset(wallTime));
+        if (candidate <= now)
+        {
+            return false;
+        }
+
+        result = candidate;
+        return true;
+    }
+
+    public static bool IsValidMessage(string? text)
+    {
+        return !string.IsNullOrWhiteSpace(text) && text.Length <= 500;
+    }
+}
+```
+
 ## 3. 请求权限并调度
 
 `ReminderPage.xaml.cs` 与网页桥共用 `ReminderScheduler`：它检查通知权限，读取插件的待发送及已送达通知列表，避开已使用 ID，再提交一次性请求：
