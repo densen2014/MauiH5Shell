@@ -12,11 +12,28 @@ dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
 
 仓库现有测试覆盖 HTTPS 地址、来源比较、导航状态、协议解析和结果 JSON、语音文本约束、提醒时间和夏令时、ESC/POS 精确字节、BLE 分包，以及通过回环 TCP 监听器接收测试打印数据。
 
-例如，ESC/POS 测试比较完整字节，而不是只断言不为空：
+例如，ESC/POS 测试比较完整字节，而不是只断言不为空。下面是可放入 xUnit 测试工程的完整测试类：
 
 ```csharp
-Assert.Equal("1B401B6101544553540A1B64021D5600",
-    Convert.ToHexString(result));
+using MauiH5Shell.Core.Printing;
+using Xunit;
+
+public class ReceiptExampleTests
+{
+    [Fact]
+    public void GeneratesExpectedReceipt()
+    {
+        var result = new EscPosReceipt()
+            .Align(ReceiptAlignment.Center)
+            .Line("TEST")
+            .Feed(2)
+            .Cut()
+            .ToArray();
+
+        Assert.Equal("1B401B6101544553540A1B64021D5600",
+            Convert.ToHexString(result));
+    }
+}
 ```
 
 BLE 测试用模拟写入函数验证分包顺序、取消、异常及并发串行。TCP 测试使用临时本地监听器，不需要打印机，也不会连接真实业务设备。
