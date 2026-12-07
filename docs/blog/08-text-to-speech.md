@@ -1,48 +1,52 @@
 # 第 8 篇：让应用开口说话
 
-## 用语音提醒操作员
+操作员双手忙碌时，系统语音可以补充视觉提示。FichUp 的 `tts://` 最终调用 MAUI 的 `TextToSpeech.Default.SpeakAsync`；这一篇先从原生按钮演示朗读和停止，暂不让 H5 触发语音。
 
-当用户双手正在搬运货物时，一句“扫码成功”可能比屏幕上的提示更容易注意到。MAUI 提供文本转语音（TTS）能力，可以交给设备上的语音引擎朗读。
+## 1. 约束输入
 
-这一篇先设计单次朗读和取消；文中的原生调用示例可放在未来的语音服务中，当前项目尚未接入桥接方法。
-
-## 1. 最简单的朗读
+`src/MauiH5Shell.Core/Speech/SpeechText.cs` 把输入规则放在与平台无关的核心库：
 
 ```csharp
-using Microsoft.Maui.Media;
+public const int MaximumLength = 1000;
 
-await TextToSpeech.Default.SpeakAsync("Scan completed");
-```
-
-这个调用使用系统默认语音。要指定语言，应先通过 `GetLocalesAsync()` 查询设备提供的语音，再根据语言选择 `SpeechOptions.Locale`。设备没有所需语言时，应明确返回不支持或让用户选择其他语音，不应假定每台设备都预装相同语言包。
-
-## 2. 设计网页接口
-
-建议提供 `speech.speak` 和 `speech.stop`：
-
-```json
+public static bool IsValid(string? text)
 {
-  "version": 1,
-  "requestId": "speech-001",
-  "method": "speech.speak",
-  "params": { "text": "扫码成功", "language": "zh-CN" }
+    return !string.IsNullOrWhiteSpace(text) && text.Length <= MaximumLength;
 }
 ```
 
-验证文本非空，并设定长度上限。连续触发时，需要事先约定是排队、拒绝还是打断当前朗读；不要在 H5 层自行猜测。`speech.stop` 应取消正在进行的操作，并让原请求得到取消结果。
+不要默认朗读密码、个人资料或完整订单；声音可能被周围的人听到。本例由用户主动输入。
 
-`SpeakAsync` 可接收 `CancellationToken`；语音服务可以为当前任务持有 `CancellationTokenSource`，停止时请求取消，并在任务结束后释放资源。页面离开时是否停止，也应作为明确的产品行为。
+## 2. 使用系统语音
 
-## 3. 语言、音量和隐私
+主页新增“朗读”和“停止朗读”按钮。用户输入后，检查内容，创建取消令牌并调用系统语音：
 
-中文、西班牙语和英语提示应由业务页面或应用按当前语言提供。系统语音、音量、静音模式和蓝牙音频路由都可能影响实际体验。
+```csharp
+using var cancellation = new CancellationTokenSource();
+speechCancellation = cancellation;
+StopSpeechButton.IsEnabled = true;
+try
+{
+    await TextToSpeech.Default.SpeakAsync(value, cancelToken: cancellation.Token);
+}
+catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+{
+}
+finally
+{
+    speechCancellation = null;
+    StopSpeechButton.IsEnabled = false;
+}
+```
 
-语音可能被周围人员听到，因此不要默认朗读密码、个人信息或完整订单内容。是否允许后台播放也应由真实场景决定，并符合平台策略。
+朗读按钮在一次请求期间禁用，避免并发语音交叠；用户点击停止时调用 `speechCancellation?.Cancel()`。页面离开时同样请求取消。取消是对系统引擎发出的请求，并不保证每个引擎都立即停止。
 
-## 4. 测试
+Android 清单增加 `android.intent.action.TTS_SERVICE` 的包可见性声明。语音引擎、语音包和音频路由由系统决定，失败时应用显示错误。这里使用系统默认语言；FichUp 的 `voice` 参数会先通过 `GetLocalesAsync()` 选择匹配语言，后续开放 H5 时也应明确找不到语言的行为，不能假装所有语言都已安装。
 
-用短文本测试成功朗读、停止、连续调用、空文本、超长文本和不可用语言。后台切换、设备静音以及蓝牙耳机切换都值得纳入设备测试。
+## 3. 验证
 
-下一篇要解决另一类时间问题：如何让用户设定本地提醒。
+核心测试覆盖空值、空白、中文、最大长度及超长输入。运行应用后，点击朗读，输入短句，再分别测试停止、连续调用、切换页面以及系统没有可用语音引擎的情况。当前实现没有 `tts://` 桥接；能力列表也不宣称网页可使用它。
+
+下一篇研究本地提醒的调度和权限。
 
 [返回系列总序](00-foreword.md)
