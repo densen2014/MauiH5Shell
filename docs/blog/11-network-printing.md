@@ -173,6 +173,96 @@ if (capabilities.features.includes("print")) {
 
 返回 `sent: true` 表示数据已交给网络连接，不表示已出纸。关闭页面而未发送返回取消；发送发生异常后，结果可能不确定，应先检查打印机再决定是否重试。超时也不能证明没有发送。
 
+### 校验网页请求
+
+网络打印和下一篇的 BLE 打印共用 `BridgePrintRequest.cs`。它只接受请求标识和会话参数，并复用本章的文本规则；由平台桥负责检查来源并完成一次性挑战，校验类本身并不替代这些步骤。
+
+```csharp
+using MauiH5Shell.Core.Bridge;
+
+namespace MauiH5Shell.Core.Printing;
+
+public static class BridgePrintRequest
+{
+    public static bool IsValid(NativeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!request.Parameters.TryGetValue("session", out var session) ||
+            !Guid.TryParseExact(session, "N", out _) ||
+            !request.Parameters.Keys.All(key => key.Equals("requestId", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("session", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        try
+        {
+            PrintableReceipt.Build(request.Payload);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+}
+```
+
+### 打开页面并返回结果
+
+挑战成功后，平台桥调用以下 `PrintBridge.cs`。它依协议进入网络或 BLE 页面，等待用户操作，再把结果绑定到原请求和会话。网页不能指定传输目标。
+
+```csharp
+using System.Text.Json;
+using MauiH5Shell.Core.Bridge;
+
+namespace MauiH5Shell.App;
+
+public partial class MainPage
+{
+    private async Task<string> PrintFromBridgeAsync(NativeRequest request, Func<bool> maySubmit)
+    {
+        if (printerOpen)
+        {
+            return PrintResult(request, false, "Printer is busy.");
+        }
+        try
+        {
+            var outcome = request.Protocol == "printble"
+                ? await OpenBlePrinterAsync(request.Payload, maySubmit)
+                : await OpenNetworkPrinterAsync(request.Payload, maySubmit);
+            return outcome switch
+            {
+                NetworkPrintOutcome.Sent => PrintResult(request, true, null),
+                NetworkPrintOutcome.Uncertain => PrintResult(request, false, "Print status is uncertain; check the printer before retrying."),
+                _ => PrintResult(request, false, "Print cancelled.")
+            };
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            return PrintResult(request, false, "Could not open printer; check the printer before retrying.");
+        }
+    }
+
+    private static string PrintResult(NativeRequest request, bool ok, string? error)
+    {
+        request.Parameters.TryGetValue("session", out var session);
+        return JsonSerializer.Serialize(new
+        {
+            protocol = request.Protocol,
+            requestId = request.RequestId,
+            ok,
+            data = ok ? new { sent = true } : null,
+            error,
+            session
+        });
+    }
+}
+```
+
+这是 `MainPage` 的部分实现，还需要配合 [Windows 桥](../../src/MauiH5Shell.App/Platforms/Windows/MainPageBridge.cs)、[移动设备桥](../../src/MauiH5Shell.App/MobileSpeechBridge.cs)、[网络打印页面](../../src/MauiH5Shell.App/NetworkPrinterPage.xaml.cs)及主页的页面打开方法使用。发送前 `maySubmit` 再次检查网页是否仍然有效；成功、取消和不确定结果不能混为一谈。
+
 ## 5. 测试
 
 核心测试使用本机临时 TCP 监听器接收字节，检查与生成器的输出完全一致；另覆盖私网范围、端口、空任务和取消。设备测试还应覆盖权限授予与撤销、连接超时、断线、缺纸、重复点击及打印机实际协议。

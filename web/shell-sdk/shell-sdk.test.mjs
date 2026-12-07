@@ -321,6 +321,8 @@ test("complete course examples match their source files", async () => {
     ["10-escpos-basics.md", "csharp", "src/MauiH5Shell.Core/Printing/MonochromeRaster.cs"],
     ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/PrintableReceipt.cs"],
     ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/TcpReceiptPrinter.cs"],
+    ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/BridgePrintRequest.cs"],
+    ["11-network-printing.md", "csharp", "src/MauiH5Shell.App/PrintBridge.cs"],
     ["12-bluetooth-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/BleChunkWriter.cs"],
     ["13-web-sdk-and-demo.md", "javascript", "web/shell-sdk/shell-sdk.mjs"],
     ["16-device-extensions.md", "csharp", "src/MauiH5Shell.Core/Scanning/ScanInput.cs"],
