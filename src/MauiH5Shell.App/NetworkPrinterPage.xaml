@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MauiH5Shell.App.NetworkPrinterPage"
+             Title="Network printer">
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="12">
+            <Label x:Name="AddressLabel" Text="Local IPv4 address" />
+            <Entry x:Name="AddressEntry" Keyboard="Url" Placeholder="192.168.1.100" />
+            <Label x:Name="PortLabel" Text="Port" />
+            <Entry x:Name="PortEntry" Keyboard="Numeric" Text="9100" />
+            <Label x:Name="StatusLabel" IsVisible="False" />
+            <Button x:Name="PrintButton" Text="Print test receipt" Clicked="OnPrintClicked" />
+            <Button x:Name="CloseButton" Text="Close" Clicked="OnCloseClicked" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -32,6 +32,7 @@ public partial class MainPage : ContentPage
                 SpeakButton.Text = "朗读";
                 StopSpeechButton.Text = "停止朗读";
                 ReminderButton.Text = "提醒";
+                PrinterButton.Text = "网络打印机";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
@@ -42,6 +43,7 @@ public partial class MainPage : ContentPage
                 SpeakButton.Text = "Leer";
                 StopSpeechButton.Text = "Detener";
                 ReminderButton.Text = "Recordatorio";
+                PrinterButton.Text = "Impresora de red";
                 break;
             default:
                 BackButton.Text = "Back";
@@ -52,6 +54,7 @@ public partial class MainPage : ContentPage
                 SpeakButton.Text = "Speak";
                 StopSpeechButton.Text = "Stop";
                 ReminderButton.Text = "Reminder";
+                PrinterButton.Text = "Network printer";
                 break;
         }
 
@@ -173,6 +176,7 @@ public partial class MainPage : ContentPage
         {
             await Navigation.PushModalAsync(new NavigationPage(new ReminderPage()));
         }
+
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
@@ -184,6 +188,27 @@ public partial class MainPage : ContentPage
         finally
         {
             ReminderButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnPrinterClicked(object? sender, EventArgs e)
+    {
+        PrinterButton.IsEnabled = false;
+        try
+        {
+            await Navigation.PushModalAsync(new NavigationPage(new NetworkPrinterPage()));
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(
+                Text("无法打开打印机", "No se puede abrir la impresora", "Cannot open printer"),
+                Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."),
+                "OK");
+        }
+        finally
+        {
+            PrinterButton.IsEnabled = true;
         }
     }
 
