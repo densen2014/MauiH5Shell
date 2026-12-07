@@ -1,8 +1,8 @@
 # 第 9 篇：给应用添加本地提醒
 
-交班前检查设备，或者提醒操作员处理任务，可以先从一条本机提醒开始。本章参考 FichUp 使用 `Plugin.LocalNotification`，实现由用户在原生页面设置和取消的一次性提醒。
+交班前检查设备，或者提醒操作员处理任务，可以从本机提醒开始。本章参考 FichUp 使用 `Plugin.LocalNotification`，实现由用户在原生页面添加、查看和取消的一次性提醒。
 
-本章只使用一个固定通知 ID：重新设置针对同一条提醒；不是多提醒管理器，也没有 `reminder://` H5 接口。通知是交给操作系统调度，不是云同步或准时送达的保证。
+本章支持多条一次性提醒，没有 `reminder://` H5 接口，也没有重复规则。通知交给操作系统调度，不是云同步或准时送达的保证。
 
 ## 1. 注册插件和权限
 
@@ -16,7 +16,7 @@
 
 ## 2. 创建提醒页面
 
-`ReminderPage.xaml` 使用日期、时间和内容输入框，提供设置、取消和关闭按钮。主页用户主动点击“提醒”才打开页面。页面中的按钮和提示支持中文、英语及西班牙语。
+`ReminderPage.xaml` 使用日期、时间和内容输入框，并提供待发送提醒选择、刷新、取消和关闭按钮。主页用户主动点击“提醒”才打开页面。页面中的按钮和提示支持中文、英语及西班牙语。
 
 日期和时间表示当前设备的当地墙上时间。夏令时切换时，有些时间不存在，另一些时间会出现两次：核心库的 `ReminderValidation.TryGetTime` 拒绝这两类时间，并要求选定时刻晚于当前时刻。
 
@@ -38,7 +38,7 @@ if (candidate <= now)
 
 ## 3. 请求权限并调度
 
-`ReminderPage.xaml.cs` 在参数通过后检查通知权限，再提交一次性请求：
+`ReminderPage.xaml.cs` 在参数通过后检查通知权限，读取插件的待发送及已送达通知列表，避开已使用 ID，再提交一次性请求：
 
 ```csharp
 if (!await service.AreNotificationsEnabled() &&
@@ -48,9 +48,13 @@ if (!await service.AreNotificationsEnabled() &&
     return;
 }
 
+var scheduled = await service.GetPendingNotificationList();
+var delivered = await service.GetDeliveredNotificationList();
+var id = ReminderIds.Allocate(scheduled.Concat(delivered)
+    .Select(item => item.NotificationId));
 var shown = await service.Show(new NotificationRequest
 {
-    NotificationId = NotificationId,
+    NotificationId = id,
     Title = Title,
     Description = message,
     Schedule = new NotificationRequestSchedule { NotifyTime = notifyTime }
@@ -61,15 +65,17 @@ if (!shown)
 }
 ```
 
-成功提示用“已提交系统”，不表示通知一定送达。取消只针对本章固定 ID，不调用 FichUp 的 `CancelAll()`，避免取消应用其他通知。调度和取消按钮在请求执行期间禁用，避免相互竞争。
+新提醒使用保留范围 `1000000–1009999`，列表也包含旧版固定 ID `1001`，便于取消旧提醒。其他应用模块应避免占用该范围；ID 分配检查插件能够列出的待发送和已送达通知，但不能发现绕过插件直接创建的通知。应用内部操作通过共享信号量串行化。
+
+成功提示用“已提交系统”，不表示通知一定送达。取消前重新检查所选 ID 仍待发送，且检查插件返回值；不调用 `CancelAll()`。调度成功后如果刷新列表失败，界面提示读取失败，不把已提交的提醒误报为未提交；遇到不确定状态应先刷新或查看系统通知，避免重复创建。
 
 ## 4. 后续如何扩展
 
-FichUp 还支持按 ID 创建、列表以及每日、每周、每月重复；本章没有实现这些操作。扩展时需要明确 ID 归属、持久化、部分失败、重启恢复、重复规则、时区变更和夏令时行为。不要把每日当地时间简单当作固定的 24 小时间隔。
+FichUp 还支持 H5 按 ID 创建以及每日、每周、每月重复；本章没有实现这些操作。扩展时需要明确 ID 归属、部分失败、重启恢复、重复规则、时区变更和夏令时行为。不要把每日当地时间简单当作固定的 24 小时间隔。待发送列表使用插件提供的存储与系统查询，不是跨设备同步。
 
 ## 5. 验证
 
-核心测试覆盖未来时间、空内容、长度，以及夏令时不存在和重复的时间。设备上还需要检查首次授权、拒绝、重新设置、取消、重启、通知设置和省电策略；同时核对目标平台对定时通知的实际限制。
+核心测试覆盖未来时间、空内容、长度、ID 分配及耗尽，以及夏令时不存在和重复的时间。设备上还需要检查首次授权、拒绝、多条提醒、取消、重启、通知设置和省电策略；同时核对目标平台对定时通知的实际限制。
 
 下一篇把小票内容转换成打印机能够理解的字节。
 

@@ -12,6 +12,9 @@
             <Label x:Name="MessageLabel" Text="Message" />
             <Entry x:Name="MessageEntry" MaxLength="500" />
             <Button x:Name="ScheduleButton" Text="Schedule" Clicked="OnScheduleClicked" />
+            <Label x:Name="PendingLabel" Text="Pending reminders" />
+            <Picker x:Name="PendingPicker" Title="Select a reminder" />
+            <Button x:Name="RefreshButton" Text="Refresh reminders" Clicked="OnRefreshClicked" />
             <Button x:Name="CancelReminderButton" Text="Cancel reminder" Clicked="OnCancelReminderClicked" />
             <Button x:Name="CloseButton" Text="Close" Clicked="OnCloseClicked" />
         </VerticalStackLayout>
