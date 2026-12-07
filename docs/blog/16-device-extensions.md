@@ -40,15 +40,43 @@ public sealed record ScanInput(string Value, ScanInputSource Source)
 
 ## 2. 接入键盘模拟设备
 
-`BarcodeScannerPage.xaml` 增加输入框：
+`BarcodeScannerPage.xaml` 的完整布局把相机、状态、键盘输入和关闭按钮放在同一页面：
 
 ```xml
-<Entry x:Name="KeyboardInput"
-       ReturnType="Done"
-       Completed="OnKeyboardInputCompleted" />
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
+             x:Class="MauiH5Shell.App.BarcodeScannerPage"
+             Title="Scan">
+    <Grid RowDefinitions="*,Auto,Auto,Auto" Padding="12" RowSpacing="8">
+        <scanner:CameraView x:Name="CameraView" OnDetectionFinished="OnDetectionFinished" />
+        <Label x:Name="StatusLabel" Grid.Row="1" Text="Point the camera at a barcode." />
+        <Entry x:Name="KeyboardInput" Grid.Row="2" Placeholder="Barcode or keyboard scanner input"
+               ReturnType="Done" Completed="OnKeyboardInputCompleted" />
+        <Button x:Name="CancelButton" Grid.Row="3" Text="Close" Clicked="OnCancelClicked" />
+    </Grid>
+</ContentPage>
+```
+
+两个入口分别标记来源，再交给相同的验证和完成流程：
+
+```csharp
+private void OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)
+{
+    var value = e.BarcodeResults.FirstOrDefault()?.RawValue;
+    SubmitInput(value, ScanInputSource.Camera);
+}
+
+private void OnKeyboardInputCompleted(object? sender, EventArgs e)
+{
+    SubmitInput(KeyboardInput.Text, ScanInputSource.KeyboardOrManual);
+}
 ```
 
 相机和输入框都调用同一处理方法。页面使用 `Interlocked.Exchange` 只接受一个结果，避免相机检测和键盘回车几乎同时发生时重复处理；结果由原生页面展示，并可通过第七篇的安全桥接返回发起扫码的网页，不会自动跳转或执行命令。
+
+`SubmitInput` 的完整代码、关闭流程和相机权限处理已在 [第 7 篇](07-barcode-scanning.md)展示；实际工程中的代码位于 [BarcodeScannerPage.xaml.cs](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs)。上面的两个事件需要与该完整页面配合，不能单独作为完整页面运行。
 
 配置扫码枪发送回车并把焦点放在输入框；部分设备的前后缀和结束符可配置，需根据现场设备调整。没有回车的扫码枪不能假设一定触发 `Completed`。
 
