@@ -17,7 +17,7 @@
 - `web/demo`：Windows 消息通道设备信息演示页，需要部署在已配置的 HTTPS 首页同源站点。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
 - `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。第五至十三篇实现了协议模型、部分原生设备能力、Windows 网络测试打印、BLE 分包和 H5 SDK；后续文章仍描述实现方案。
-- `.github/workflows`：预留的自动化构建和发布流程。
+- `.github/workflows`：核心库和 H5 SDK 自动化测试；尚未配置应用构建及签名发布。
 
 ## 构建
 
