@@ -11,7 +11,11 @@
 在 `MainPage.xaml` 中使用两行 Grid：第一行放返回、刷新和首页按钮，第二行交给 WebView。
 
 ```xml
-<Grid RowDefinitions="Auto,*">
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MauiH5Shell.App.MainPage">
+  <Grid RowDefinitions="Auto,*">
     <Grid Padding="12,8" ColumnDefinitions="*,*,*" ColumnSpacing="8">
         <Button x:Name="BackButton" Grid.Column="0" Text="Back"
                 Clicked="OnBackClicked" IsEnabled="False" />
@@ -21,20 +25,75 @@
                 Clicked="OnHomeClicked" />
     </Grid>
     <WebView x:Name="Browser" Grid.Row="1" Navigated="OnNavigated" />
-</Grid>
+  </Grid>
+</ContentPage>
 ```
 
 使用 `*` 分配剩余空间，页面内容就不会被固定高度限制。按钮使用系统当前界面语言选择中文、英语或西班牙语。
 
 ## 2. 加载首页
 
-在 `MainPage.xaml.cs` 中设置首页：
+在本章的 `MainPage.xaml.cs` 中设置首页，并实现三个按钮和导航完成事件：
 
 ```csharp
-private const string HomeUrl = "https://example.com/";
+using System.Globalization;
+
+namespace MauiH5Shell.App;
+
+public partial class MainPage : ContentPage
+{
+    private const string HomeUrl = "https://example.com/";
+
+    public MainPage()
+    {
+        InitializeComponent();
+        switch (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
+        {
+            case "zh":
+                BackButton.Text = "返回";
+                RefreshButton.Text = "刷新";
+                HomeButton.Text = "首页";
+                break;
+            case "es":
+                BackButton.Text = "Atrás";
+                RefreshButton.Text = "Actualizar";
+                HomeButton.Text = "Inicio";
+                break;
+            default:
+                BackButton.Text = "Back";
+                RefreshButton.Text = "Refresh";
+                HomeButton.Text = "Home";
+                break;
+        }
+        Browser.Source = HomeUrl;
+    }
+
+    private void OnBackClicked(object? sender, EventArgs e)
+    {
+        if (Browser.CanGoBack)
+        {
+            Browser.GoBack();
+        }
+    }
+
+    private void OnRefreshClicked(object? sender, EventArgs e)
+    {
+        Browser.Reload();
+    }
+
+    private void OnHomeClicked(object? sender, EventArgs e)
+    {
+        Browser.Source = HomeUrl;
+    }
+
+    private void OnNavigated(object? sender, WebNavigatedEventArgs e)
+    {
+        BackButton.IsEnabled = Browser.CanGoBack;
+    }
+}
 ```
 
-初始化界面后执行 `Browser.Source = HomeUrl;`。这是一个公开的示例地址；实际接入自己的业务站点时需要替换。当前版本还没有提供用户配置地址的界面。
+初始化界面后执行 `Browser.Source = HomeUrl;`。这是一个公开的示例地址；实际接入自己的业务站点时需要替换。本章节点还没有提供用户配置地址的界面，后续章节会继续扩展这个页面。
 
 ## 3. 返回、刷新和首页
 
