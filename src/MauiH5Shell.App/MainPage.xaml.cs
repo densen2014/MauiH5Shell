@@ -31,6 +31,7 @@ public partial class MainPage : ContentPage
                 ScanButton.Text = "扫码";
                 SpeakButton.Text = "朗读";
                 StopSpeechButton.Text = "停止朗读";
+                ReminderButton.Text = "提醒";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
@@ -40,6 +41,7 @@ public partial class MainPage : ContentPage
                 ScanButton.Text = "Escanear";
                 SpeakButton.Text = "Leer";
                 StopSpeechButton.Text = "Detener";
+                ReminderButton.Text = "Recordatorio";
                 break;
             default:
                 BackButton.Text = "Back";
@@ -49,6 +51,7 @@ public partial class MainPage : ContentPage
                 ScanButton.Text = "Scan";
                 SpeakButton.Text = "Speak";
                 StopSpeechButton.Text = "Stop";
+                ReminderButton.Text = "Reminder";
                 break;
         }
 
@@ -161,6 +164,27 @@ public partial class MainPage : ContentPage
     private void OnStopSpeechClicked(object? sender, EventArgs e)
     {
         speechCancellation?.Cancel();
+    }
+
+    private async void OnReminderClicked(object? sender, EventArgs e)
+    {
+        ReminderButton.IsEnabled = false;
+        try
+        {
+            await Navigation.PushModalAsync(new NavigationPage(new ReminderPage()));
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(
+                Text("无法打开提醒", "No se puede abrir el recordatorio", "Cannot open reminder"),
+                Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."),
+                "OK");
+        }
+        finally
+        {
+            ReminderButton.IsEnabled = true;
+        }
     }
 
     protected override void OnDisappearing()

@@ -1,40 +1,76 @@
 # 第 9 篇：给应用添加本地提醒
 
-## 提醒来自哪里？
+交班前检查设备，或者提醒操作员处理任务，可以先从一条本机提醒开始。本章参考 FichUp 使用 `Plugin.LocalNotification`，实现由用户在原生页面设置和取消的一次性提醒。
 
-操作员可能需要在交班前检查设备，或者在每天固定时间处理任务。没有服务器推送时，本地通知可以让应用把提醒交给系统调度。
+本章只使用一个固定通知 ID：重新设置针对同一条提醒；不是多提醒管理器，也没有 `reminder://` H5 接口。通知是交给操作系统调度，不是云同步或准时送达的保证。
 
-本地提醒不是云同步，也不是可靠的实时消息系统。我们先设计本机管理流程，具体通知后端需要按平台实现并在项目中注册。
+## 1. 注册插件和权限
 
-## 1. 一条提醒包含什么
+项目引用：
 
-建议保存稳定的提醒 ID、标题、内容、启用状态、时间规则和时区信息。一次性提醒和“每天当地时间九点”不是同一个概念：
+```xml
+<PackageReference Include="Plugin.LocalNotification" Version="14.1.1" />
+```
 
-- 一次性提醒：对应一个明确时刻，适合存储带偏移的时间。
-- 每日或每周提醒：表达当地时间和重复规则，跨时区及夏令时变化时需要重新计算。
+应用启动时仅在 Android 和 iOS 调用 `UseLocalNotification()`。Android 清单声明通知、开机接收及唤醒相关权限。实际创建前检查通知开关，并在需要时请求权限；Windows 和 Mac Catalyst 当前明确提示不支持，不声称已实现。
 
-不要直接把“每天 09:00”换算成固定的 UTC 间隔，然后假定夏令时切换后仍是当地九点。
+## 2. 创建提醒页面
 
-## 2. 建立管理操作
+`ReminderPage.xaml` 使用日期、时间和内容输入框，提供设置、取消和关闭按钮。主页用户主动点击“提醒”才打开页面。页面中的按钮和提示支持中文、英语及西班牙语。
 
-原生服务至少提供创建或更新、列出、按 ID 取消。H5 如需调用，可在第五篇的统一协议中增加 `reminder.schedule`、`reminder.list` 和 `reminder.cancel`。
+日期和时间表示当前设备的当地墙上时间。夏令时切换时，有些时间不存在，另一些时间会出现两次：核心库的 `ReminderValidation.TryGetTime` 拒绝这两类时间，并要求选定时刻晚于当前时刻。
 
-保存之前检查 ID、标题长度、时间与重复规则；重复规则应由实际支持的平台能力决定。批量取消要限定作用范围，避免网页取消用户通过原生管理页设置的其他提醒。
+```csharp
+var wallTime = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+if (zone.IsInvalidTime(wallTime) || zone.IsAmbiguousTime(wallTime))
+{
+    return false;
+}
 
-## 3. 授权与调度
+var candidate = new DateTimeOffset(wallTime, zone.GetUtcOffset(wallTime));
+if (candidate <= now)
+{
+    return false;
+}
+```
 
-Android 13 及以上版本的通知需要运行时授权；Apple 平台也需要请求通知授权。系统可能允许安装应用，却禁止它展示通知。
+内容必须非空且不超过 500 字符。校验放在核心库，方便脱离设备测试。
 
-建议的顺序是：用户提交提醒 → 检查参数 → 请求或检查权限 → 调度 → 成功后保存状态。更新或删除涉及本地存储和系统调度两套状态时，要处理部分成功：显示错误并提供重新同步，而不是只返回“保存成功”。
+## 3. 请求权限并调度
 
-## 4. 系统不是闹钟服务器
+`ReminderPage.xaml.cs` 在参数通过后检查通知权限，再提交一次性请求：
 
-省电模式、系统设置、重启、应用被卸载和厂商限制都可能影响通知。一次性提醒应要求时间在未来；重复提醒应定义过去时间如何处理。不同平台的重复规则不一定一致，不支持时应明确返回错误。
+```csharp
+if (!await service.AreNotificationsEnabled() &&
+    !await service.RequestNotificationPermission())
+{
+    // 告知用户权限未授予
+    return;
+}
+
+var shown = await service.Show(new NotificationRequest
+{
+    NotificationId = NotificationId,
+    Title = Title,
+    Description = message,
+    Schedule = new NotificationRequestSchedule { NotifyTime = notifyTime }
+});
+if (!shown)
+{
+    throw new InvalidOperationException("The notification scheduler rejected the request.");
+}
+```
+
+成功提示用“已提交系统”，不表示通知一定送达。取消只针对本章固定 ID，不调用 FichUp 的 `CancelAll()`，避免取消应用其他通知。调度和取消按钮在请求执行期间禁用，避免相互竞争。
+
+## 4. 后续如何扩展
+
+FichUp 还支持按 ID 创建、列表以及每日、每周、每月重复；本章没有实现这些操作。扩展时需要明确 ID 归属、持久化、部分失败、重启恢复、重复规则、时区变更和夏令时行为。不要把每日当地时间简单当作固定的 24 小时间隔。
 
 ## 5. 验证
 
-分别测试首次授权、拒绝权限、创建、修改、取消、重启后状态以及夏令时边界。测试时不要向用户隐藏调度失败，也不要把“系统接受了请求”等同于“通知一定按时显示”。
+核心测试覆盖未来时间、空内容、长度，以及夏令时不存在和重复的时间。设备上还需要检查首次授权、拒绝、重新设置、取消、重启、通知设置和省电策略；同时核对目标平台对定时通知的实际限制。
 
-下一篇进入打印领域：先理解打印机接收的不是页面，而是一串字节。
+下一篇把小票内容转换成打印机能够理解的字节。
 
 [返回系列总序](00-foreword.md)
