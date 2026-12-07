@@ -52,7 +52,10 @@ var receipt = new EscPosReceipt()
 当打印机不支持所需字库时，可以先在应用侧将文字或图片渲染为 RGBA 像素，再转换为黑白点阵，最后发送 `GS v 0` 栅格图像命令。转换器将透明像素合成到白色背景，按亮度和阈值决定黑白：
 
 ```csharp
-// rgba 是按行排列、每像素四字节的 R、G、B、A 数据。
+// 2 × 1 像素：黑色和白色，按 R、G、B、A 顺序排列。
+int width = 2;
+int height = 1;
+byte[] rgba = [0, 0, 0, 255, 255, 255, 255, 255];
 byte[] packed = MonochromeRaster.FromRgba(rgba, width, height, threshold: 128);
 byte[] printData = new EscPosReceipt()
     .RasterImage(width, height, packed)
