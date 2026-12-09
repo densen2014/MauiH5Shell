@@ -46,7 +46,7 @@ ESC/POS 与打印机
 
 计划提供：
 
-- 可配置的 HTTPS 首页、页面加载状态和错误恢复；
+- 可配置的 HTTP/HTTPS 首页、页面加载状态和错误恢复；
 - 受信任来源才能使用的 H5 原生桥接；
 - 相机扫码、文本转语音、本地提醒；
 - ESC/POS 指令生成、网络打印和蓝牙打印适配；
@@ -54,7 +54,7 @@ ESC/POS 与打印机
 - 面向不同平台的构建说明及真实设备验证记录；
 - 面向 Apple App Store 和 Google Play 的打包、签名与发布实践。
 
-这些都是**计划功能，不代表已经完成**。项目目前只有 MAUI 模板、核心库、测试工程和预留目录；首页仍是模板示例。开源许可证尚未选定，也尚未完成开源发布准备。
+课程从模板项目开始，上述功能会随着章节逐步加入；各章节分支只包含该阶段已经完成的代码。完整开发快照还包括各平台同源消息通道、扫码、朗读、提醒及部分平台的网络与 BLE 打印；其他平台蓝牙设备连接尚未实现。开源许可证尚未选定，也尚未完成开源发布准备。
 
 本系列参考已有应用的实践，但不会要求读者拥有原有项目的业务系统。示例尽量独立，能力按章节逐项引入。
 
@@ -228,6 +228,46 @@ ESC/POS 与打印机
 
 # 如何阅读
 
-建议按章节顺序实践：先把壳运行起来，再完成桥接，最后逐项连接设备。每篇文章对应一个明确成果；后续编写正文时，再补充可运行代码、验证步骤和相应版本。
+建议按章节顺序阅读：先把壳运行起来，再理解桥接，最后逐项连接设备。各篇的代码以仓库对应实现为准，同时说明哪些平台或功能还需扩展。
 
-项目目前处于准备阶段，尚未提交或上架。文章和功能会随着实现逐步完善；平台限制、真实设备验证及商店发布进展也应同步更新。
+## 课程代码节点
+
+仓库保留了从浅到深的本地历史；下表是各章最初可对照的代码节点，后续提交继续补充跨平台桥接和功能。要查看某个节点而不修改工作目录，可使用 `git show <提交号>:<文件路径>`；查看对应差异可用 `git show <提交号>`。
+
+| 章节 | 最初代码节点 | 对照内容 |
+|---|---|---|
+| 1 | `4afda6b` | 定义目标和工程基线 |
+| 2 | `79e4428` | MAUI 工程和目标平台 |
+| 3 | `df71e3f` | WebView 基础页面 |
+| 4 | `099bc4b` | 首页设置及恢复 |
+| 5 | `b998177` | 协议解析与结果 |
+| 6 | `3686e06` | Windows 消息与导航状态 |
+| 7 | `de52858` | 原生相机扫码 |
+| 8 | `af38501` | 原生朗读 |
+| 9 | `d47e13d` | 一次性提醒 |
+| 10 | `a150c01` | ESC/POS 字节生成 |
+| 11 | `606757e` | 网络测试打印 |
+| 12 | `5522d8c` | BLE 分包 |
+| 13 | `651e07c` | H5 SDK |
+| 14 | `4d60a13` | 自动化测试 |
+| 15 | `22b434a` | 发布准备 |
+| 16 | `3ebecca` | 键盘扫码输入 |
+
+文章正文也介绍这些节点之后的改进，因此最新文章中的某些代码不在较早节点中。历史包含方案提交和后续完善提交，**并非严格的一篇对应且仅对应一次提交**；不要将上表误认为只有 16 次提交。
+
+## 当前源码索引
+
+| 章节 | 完整源码入口 |
+|---|---|
+| 1–2 | [应用工程](../../src/MauiH5Shell.App/MauiH5Shell.App.csproj)、[SDK 配置](../../global.json) |
+| 3–4 | [主页 XAML](../../src/MauiH5Shell.App/MainPage.xaml)、[主页逻辑](../../src/MauiH5Shell.App/MainPage.xaml.cs)、[地址校验](../../src/MauiH5Shell.Core/Navigation/WebAddress.cs) |
+| 5–6 | [协议解析](../../src/MauiH5Shell.Core/Bridge/NativeProtocol.cs)、[Windows 桥](../../src/MauiH5Shell.App/Platforms/Windows/MainPageBridge.cs)、[Android 桥](../../src/MauiH5Shell.App/Platforms/Android/MainPageBridge.cs)、[Apple 桥](../../src/MauiH5Shell.App/AppleBridge.cs) |
+| 7–8 | [扫码页面](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs)、[语音文本校验](../../src/MauiH5Shell.Core/Speech/SpeechText.cs)、[移动设备桥](../../src/MauiH5Shell.App/MobileSpeechBridge.cs) |
+| 9 | [提醒页面](../../src/MauiH5Shell.App/ReminderPage.xaml.cs)、[提醒调度](../../src/MauiH5Shell.App/ReminderScheduler.cs)、[网页请求校验](../../src/MauiH5Shell.Core/Reminders/BridgeReminderRequest.cs) |
+| 10 | [ESC/POS 小票](../../src/MauiH5Shell.Core/Printing/EscPosReceipt.cs)、[黑白点阵](../../src/MauiH5Shell.Core/Printing/MonochromeRaster.cs) |
+| 11–12 | [网络打印页面](../../src/MauiH5Shell.App/NetworkPrinterPage.xaml.cs)、[TCP 传输](../../src/MauiH5Shell.Core/Printing/TcpReceiptPrinter.cs)、[BLE 页面](../../src/MauiH5Shell.App/BlePrinterPage.xaml.cs)、[BLE 分包](../../src/MauiH5Shell.Core/Printing/BleChunkWriter.cs) |
+| 13 | [网页 SDK](../../web/shell-sdk/shell-sdk.mjs)、[网页演示](../../web/demo/) |
+| 14–15 | [核心测试](../../tests/MauiH5Shell.Core.Tests/)、[自动化测试](../../.github/workflows/core-tests.yml)、[iOS 隐私声明](../../src/MauiH5Shell.App/Platforms/iOS/Resources/PrivacyInfo.xcprivacy) |
+| 16 | [扫码输入模型](../../src/MauiH5Shell.Core/Scanning/ScanInput.cs)、[扫码页面](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml) |
+
+项目尚未提交或上架。平台限制、设备验证及商店发布进展应随项目演进同步更新。
