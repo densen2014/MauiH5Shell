@@ -59,4 +59,4 @@ WebView 和受控桥接
 
 下一篇从开发环境和工程结构开始，先把 MAUI 模板运行起来。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

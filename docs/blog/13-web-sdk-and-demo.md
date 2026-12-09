@@ -17,4 +17,4 @@
 
 开发者能参考示例页面接入已验证的能力，不需要重复编写桥接细节。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

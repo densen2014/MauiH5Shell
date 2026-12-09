@@ -17,4 +17,4 @@
 
 示例页面可以查询能力并显示结果；普通浏览器或不支持的环境有明确反馈。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

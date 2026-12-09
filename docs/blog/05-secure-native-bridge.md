@@ -17,4 +17,4 @@
 
 通过单元测试和平台验证说明受信任调用与拒绝调用的行为；不依靠网页自行声明身份。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

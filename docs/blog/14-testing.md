@@ -17,4 +17,4 @@
 
 测试结果能区分自动化验证、构建通过和设备实测，不以其中一种代替其他验证。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

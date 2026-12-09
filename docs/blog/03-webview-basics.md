@@ -17,4 +17,4 @@
 
 用户能够打开指定站点并完成基本导航；安全策略和错误恢复在后续章节继续完善。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

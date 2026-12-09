@@ -17,4 +17,4 @@
 
 能够生成并验证基础小票数据；具体设备支持情况以后续实测为准。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

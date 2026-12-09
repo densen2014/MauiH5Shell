@@ -17,4 +17,4 @@
 
 使用指定的实机打印机完成测试，并明确发送成功不等于打印完成。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

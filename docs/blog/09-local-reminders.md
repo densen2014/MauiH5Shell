@@ -17,4 +17,4 @@
 
 在实际验证的平台上管理提醒，并说明限制；不承诺系统一定按时送达。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

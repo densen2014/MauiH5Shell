@@ -35,3 +35,17 @@ dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
 
 应用标识和签名配置目前为模板占位值，发布前需按自己的应用修改。商店发布尚未提交，能否上架以届时的审核结果为准。
 开源许可证尚未选定，在确定许可证及检查第三方依赖许可前不应视为已完成开源发布。
+
+
+## 按章节获取代码
+
+课程分支为 `course/v2/chapter-01` 至 `course/v2/chapter-16`，每章基于上一章增加一个提交。远程 `main` 初始指向第一章；切换前请保存自己的修改。
+
+```powershell
+git fetch origin
+git switch main
+git merge --ff-only origin/course/v2/chapter-02
+git push origin main
+```
+
+后续按顺序快进合并各章。如果本地或远程已有其他提交，先检查历史；不要覆盖他人修改。样机也可以直接检出某一章节分支。完整开发快照保存在 `archive/pre-course-20261209`。

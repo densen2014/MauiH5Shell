@@ -17,4 +17,4 @@
 
 在已验证的设备上完成扫码、取消和权限拒绝场景，并记录支持的码制与平台。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

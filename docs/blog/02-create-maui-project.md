@@ -17,4 +17,4 @@
 
 读者能够打开解决方案，在自己的环境中构建并运行模板；其他平台所需环境单独说明。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

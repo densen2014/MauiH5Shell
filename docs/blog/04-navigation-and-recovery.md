@@ -17,4 +17,4 @@
 
 通过可访问、不可访问和断网场景验证页面状态及恢复操作。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

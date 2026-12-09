@@ -17,4 +17,4 @@
 
 在指定设备组合上打印测试票据，不将某一型号的协议当成通用标准。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

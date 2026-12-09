@@ -19,4 +19,4 @@
 
 准备可复现的构建与提交说明，按届时要求完成两个商店的提交；审核与上架以实际结果为准。许可证和源码公开需要完成对应决策与检查后才能确认。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)

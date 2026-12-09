@@ -17,4 +17,4 @@
 
 形成可独立启用的设备扩展思路；具体型号和支持范围以实现及验证结果为准。
 
-[返回系列总序](00-foreword.md)
+[返回系列总序](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/00-foreword.md)
