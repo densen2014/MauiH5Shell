@@ -37,6 +37,7 @@ public partial class MainPage : ContentPage
                 StopSpeechButton.Text = "停止朗读";
                 ReminderButton.Text = "提醒";
                 PrinterButton.Text = "网络打印机";
+                BlePrinterButton.Text = "蓝牙打印机";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
@@ -48,6 +49,7 @@ public partial class MainPage : ContentPage
                 StopSpeechButton.Text = "Detener";
                 ReminderButton.Text = "Recordatorio";
                 PrinterButton.Text = "Impresora de red";
+                BlePrinterButton.Text = "Impresora Bluetooth";
                 break;
             default:
                 BackButton.Text = "Back";
@@ -59,6 +61,7 @@ public partial class MainPage : ContentPage
                 StopSpeechButton.Text = "Stop";
                 ReminderButton.Text = "Reminder";
                 PrinterButton.Text = "Network printer";
+                BlePrinterButton.Text = "Bluetooth printer";
                 break;
         }
 
@@ -218,6 +221,27 @@ public partial class MainPage : ContentPage
         finally
         {
             PrinterButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnBlePrinterClicked(object? sender, EventArgs e)
+    {
+        BlePrinterButton.IsEnabled = false;
+        try
+        {
+            await Navigation.PushModalAsync(new NavigationPage(new BlePrinterPage()));
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(
+                Text("无法打开打印机", "No se puede abrir la impresora", "Cannot open printer"),
+                Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."),
+                "OK");
+        }
+        finally
+        {
+            BlePrinterButton.IsEnabled = true;
         }
     }
 

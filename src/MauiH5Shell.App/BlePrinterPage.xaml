@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MauiH5Shell.App.BlePrinterPage"
+             Title="Bluetooth printer">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="12">
+                <Button x:Name="ScanButton" Text="Scan for devices" Clicked="OnScanClicked" />
+                <Label x:Name="DeviceLabel" Text="Device" />
+                <Picker x:Name="DevicePicker" />
+                <Label x:Name="ReceiptLabel" Text="Receipt text (printable ASCII)" />
+                <Editor x:Name="ReceiptEditor" Text="TEST RECEIPT" AutoSize="TextChanges" MaxLength="4096" />
+                <Label x:Name="StatusLabel" IsVisible="False" />
+                <Button x:Name="PrintButton" Text="Connect and print test receipt" Clicked="OnPrintClicked" IsEnabled="False" />
+                <Button x:Name="CloseButton" Text="Close" Clicked="OnCloseClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
