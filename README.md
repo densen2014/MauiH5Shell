@@ -4,15 +4,15 @@
 
 ## 当前状态
 
-目前已有基础 WebView 页面及返回、刷新和首页操作，示例首页为 `https://example.com/`。
-安全导航、错误恢复、H5 桥接、扫码、提醒、语音和打印均尚未实现；示例不适合生产使用。
+目前已有基础 WebView 页面、首页地址设置、HTTP/HTTPS 导航限制和加载失败提示，默认首页为 `https://example.com/`。HTTP 未加密，仅在用户确认后保存，应优先使用 HTTPS。
+来源授权、H5 桥接、扫码、提醒、语音和打印均尚未实现；示例不适合生产使用。
 目录中的 `.gitkeep` 仅用于保留空目录，不代表功能已经实现。
 
 ## 结构
 
 - `src/MauiH5Shell.App`：MAUI 应用、界面和平台相关实现。
 - `src/MauiH5Shell.Core`：计划存放协议模型、规则和平台无关的逻辑。
-- `tests/MauiH5Shell.Core.Tests`：核心逻辑测试项目，目前没有测试用例。
+- `tests/MauiH5Shell.Core.Tests`：首页地址校验测试。
 - `web/shell-sdk`：预留的 H5 桥接 SDK。
 - `web/demo`：预留的开发调试页面。
 - `samples/demo-site`：预留的第三方 H5 接入示例。
