@@ -23,4 +23,4 @@ jobs:
       - name: Test H5 SDK
         run: node --test .\web\shell-sdk\shell-sdk.test.mjs
       - name: Test demo
-        run: node --test .\samples\demo-site\server.test.mjs
+        run: node --test .\web\demo\pos-model.test.mjs .\samples\demo-site\server.test.mjs
