@@ -42,12 +42,12 @@ BLE 测试用模拟写入函数验证分包顺序、取消、异常及并发串�
 
 ```powershell
 node --test .\web\shell-sdk\shell-sdk.test.mjs
-node --test .\samples\demo-site\server.test.mjs
+node --test .\web\demo\pos-model.test.mjs .\samples\demo-site\server.test.mjs
 ```
 
 测试使用可替换的模拟通道，覆盖并发乱序、重复结果、超时、错误、参数编码、销毁及传输异常。模拟通道并不证明真实 WebView 的 iframe、来源和导航行为，必须分别验证。
 
-本机预览服务器测试覆盖资源路径和 MIME 类型。这些测试不验证打印机出纸；第十六篇加入销售示例后再补充销售模型测试。
+销售模型测试覆盖价格转换、购物车快照、数量和金额上限、小票格式及长度上限；本机预览服务器测试覆盖资源路径和 MIME 类型。这些测试不处理真实支付或验证打印机出纸。
 
 同一测试文件还将文章中标注为完整实现的代码块与对应源文件比较，忽略空行和每行首尾缩进；源码变更后如果忘记同步文章，测试会给出具体文章与源码路径。第三篇展示的是早期课程节点，不与最新主页比较。
 
@@ -67,7 +67,7 @@ node --test .\samples\demo-site\server.test.mjs
 - name: Test H5 SDK
   run: node --test .\web\shell-sdk\shell-sdk.test.mjs
 - name: Test demo
-  run: node --test .\samples\demo-site\server.test.mjs
+  run: node --test .\web\demo\pos-model.test.mjs .\samples\demo-site\server.test.mjs
 ```
 
 这个工作流只测试核心库和网页 SDK，**不构建 MAUI 应用、不签名、不发布，也不验证设备行为**。Apple 构建需要匹配的 macOS、Xcode 和 .NET Apple 工作负载，应另建受控作业。

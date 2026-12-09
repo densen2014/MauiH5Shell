@@ -35,8 +35,8 @@ test("packaged demo entry navigates to the demo directory before resolving links
   const entry = await readFile(new URL("../../src/MauiH5Shell.App/Resources/Raw/wwwroot/index.html", import.meta.url), "utf8");
   assert.match(entry, /http-equiv="refresh" content="0; url=demo\/index\.html"/);
   const index = new URL("demo/index.html", "https://local.example/");
-  assert.equal(new URL("scan.html", index).pathname, "/demo/scan.html");
-  assert.equal(new URL("../shell-sdk/shell-sdk.mjs", new URL("scan.html", index)).pathname, "/shell-sdk/shell-sdk.mjs");
+  assert.equal(new URL("pos.html", index).pathname, "/demo/pos.html");
+  assert.equal(new URL("../shell-sdk/shell-sdk.mjs", new URL("pos.html", index)).pathname, "/shell-sdk/shell-sdk.mjs");
 });
 
 test("packaged pages use only their explicitly injected native bridge", async () => {
@@ -446,7 +446,9 @@ test("complete course examples match their source files", async () => {
     ["11-network-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/BridgePrintRequest.cs"],
     ["11-network-printing.md", "csharp", "src/MauiH5Shell.App/PrintBridge.cs"],
     ["12-bluetooth-printing.md", "csharp", "src/MauiH5Shell.Core/Printing/BleChunkWriter.cs"],
-    ["13-web-sdk-and-demo.md", "javascript", "web/shell-sdk/shell-sdk.mjs"]
+    ["13-web-sdk-and-demo.md", "javascript", "web/shell-sdk/shell-sdk.mjs"],
+    ["16-device-extensions.md", "csharp", "src/MauiH5Shell.Core/Scanning/ScanInput.cs"],
+    ["16-device-extensions.md", "xml", "src/MauiH5Shell.App/BarcodeScannerPage.xaml"]
   ];
   const root = new URL("../../", import.meta.url);
   const normalize = text => text.replace(/^\uFEFF/, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).join("\n");
