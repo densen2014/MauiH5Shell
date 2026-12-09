@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>设备信息示例</title>
+</head>
+<body>
+  <h1 id="title">Device information</h1>
+  <button id="capabilities">Available capabilities</button>
+  <button id="device">Device information</button>
+  <pre id="result"></pre>
+  <script>
+    const result = document.getElementById("result");
+    const channel = window.chrome?.webview;
+    const language = navigator.language.toLowerCase();
+    const labels = language.startsWith("zh")
+      ? ["设备信息", "查看可用能力", "读取设备信息", "当前环境不支持原生消息通道。"]
+      : language.startsWith("es")
+        ? ["Información del dispositivo", "Funciones disponibles", "Leer información", "El canal nativo no está disponible."]
+        : ["Device information", "Available capabilities", "Device information", "The native message channel is unavailable."];
+    document.documentElement.lang = language.startsWith("zh") ? "zh" : language.startsWith("es") ? "es" : "en";
+    document.title = document.getElementById("title").textContent = labels[0];
+    document.getElementById("capabilities").textContent = labels[1];
+    document.getElementById("device").textContent = labels[2];
+    if (channel) {
+      channel.addEventListener("message", event => {
+        window.dispatchEvent(new CustomEvent("mauih5shell:native-result", { detail: event.data }));
+      });
+    }
+    window.addEventListener("mauih5shell:native-result", event => {
+      result.textContent = JSON.stringify(event.detail, null, 2);
+    });
+    function call(protocol) {
+      const requestId = crypto.randomUUID();
+      const request = `${protocol}://?requestId=${encodeURIComponent(requestId)}`;
+      if (channel) {
+        channel.postMessage(request);
+      } else if (window.MauiH5Shell?.postMessage) {
+        window.MauiH5Shell.onmessage = event => {
+          window.dispatchEvent(new CustomEvent("mauih5shell:native-result", { detail: JSON.parse(event.data) }));
+        };
+        window.MauiH5Shell.postMessage(request);
+      } else if (window.webkit?.messageHandlers?.MauiH5Shell) {
+        window.webkit.messageHandlers.MauiH5Shell.postMessage(request)
+          .then(data => window.dispatchEvent(new CustomEvent("mauih5shell:native-result", { detail: typeof data === "string" ? JSON.parse(data) : data })))
+          .catch(error => { result.textContent = String(error); });
+      } else {
+        result.textContent = labels[3];
+      }
+    }
+    document.getElementById("capabilities").onclick = () => call("getapis");
+    document.getElementById("device").onclick = () => call("deviceinfo");
+  </script>
+</body>
+</html>
