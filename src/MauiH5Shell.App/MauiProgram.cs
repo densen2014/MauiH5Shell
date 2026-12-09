@@ -1,5 +1,6 @@
 ﻿using BarcodeScanning;
 using Microsoft.Extensions.Logging;
+using Plugin.LocalNotification;
 
 namespace MauiH5Shell.App;
 
@@ -11,6 +12,9 @@ public static class MauiProgram
 		builder
 			.UseMauiApp<App>()
 			.UseBarcodeScanning()
+#if ANDROID || IOS
+			.UseLocalNotification()
+#endif
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");

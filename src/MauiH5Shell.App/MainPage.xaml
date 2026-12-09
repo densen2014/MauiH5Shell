@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MauiH5Shell.App.MainPage">
     <Grid RowDefinitions="Auto,Auto,*">
-        <Grid Padding="12,8" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
+        <Grid Padding="12,8" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
             <Button x:Name="BackButton" Grid.Column="0" Text="Back" Clicked="OnBackClicked" IsEnabled="False" />
             <Button x:Name="RefreshButton" Grid.Column="1" Text="Refresh" Clicked="OnRefreshClicked" />
             <Button x:Name="HomeButton" Grid.Row="1" Grid.Column="0" Text="Home" Clicked="OnHomeClicked" />
@@ -11,6 +11,7 @@
             <Button x:Name="ScanButton" Grid.Row="2" Grid.ColumnSpan="2" Text="Scan" Clicked="OnScanClicked" />
             <Button x:Name="SpeakButton" Grid.Row="3" Text="Speak" Clicked="OnSpeakClicked" />
             <Button x:Name="StopSpeechButton" Grid.Row="3" Grid.Column="1" Text="Stop" Clicked="OnStopSpeechClicked" IsEnabled="False" />
+            <Button x:Name="ReminderButton" Grid.Row="4" Grid.ColumnSpan="2" Text="Reminder" Clicked="OnReminderClicked" />
         </Grid>
         <Label x:Name="StatusLabel" Grid.Row="1" Margin="12,0,12,8" IsVisible="False" />
         <WebView x:Name="Browser" Grid.Row="2" Navigating="OnNavigating" Navigated="OnNavigated" />
