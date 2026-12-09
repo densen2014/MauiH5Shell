@@ -24,12 +24,15 @@
 项目目标为 .NET 11。`global.json` 选择 .NET 11.0.100 或更新的 .NET 11 功能区段；
 不会自动选择 .NET 12。构建 MAUI 应用还需要所选 SDK 的对应 MAUI 工作负载，
 以及目标平台的开发工具。iOS 和 Mac Catalyst 的本机编译需要 macOS 和 Xcode。
-当前 Android 最低目标版本为 API 24。
+Android 编译目标为 API 37，最低运行版本为 API 24；iOS 最低运行版本为 15.0，
+Mac Catalyst 最低运行版本为 17.0。
+Apple 平台应使用与所安装的 .NET Apple 工作负载匹配的 Xcode；目前验证到的
+27.2.11039 工作负载需要 Xcode 27.2。商店要求和验证范围见[第二篇](docs/blog/02-create-maui-project.md)。
 
 ```powershell
 dotnet workload restore .\src\MauiH5Shell.App\MauiH5Shell.App.csproj
 dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-windows10.0.19041.0
-dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android
+dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android37.0
 dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
 ```
 
