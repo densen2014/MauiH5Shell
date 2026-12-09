@@ -16,6 +16,7 @@ public partial class MainPage
 
     private void OnAppleBridgeHandlerChanged(object? sender, EventArgs e)
     {
+        InvalidateMobileRequests();
         if (appleBridgeController is not null)
         {
             appleBridgeController.RemoveScriptMessageHandler("MauiH5Shell", WKContentWorld.Page);
@@ -29,7 +30,7 @@ public partial class MainPage
 
         appleBridgeController = webView.Configuration.UserContentController;
         appleBridgeController.AddScriptMessageHandler(new AppleMessageHandler(this, webView), WKContentWorld.Page, "MauiH5Shell");
-        if (Browser.Source is null)
+        if (Browser.Source is null && !string.IsNullOrEmpty(homeUrl))
         {
             Browser.Source = homeUrl;
         }
@@ -40,21 +41,31 @@ public partial class MainPage
         [Export("userContentController:didReceiveScriptMessage:replyHandler:")]
         public void DidReceiveScriptMessage(WKUserContentController controller, WKScriptMessage message, Action<NSObject, NSString> replyHandler)
         {
-            if (!message.FrameInfo.MainFrame || message.WebView != view || owner.appleBridgeController != controller ||
-                view.Url?.AbsoluteString is null)
-            {
+var pageUrl = view.Url?.AbsoluteString;
+bool IsCurrent() => pageUrl is not null && !owner.showingDemo && owner.appleBridgeController == controller &&
+    string.Equals(view.Url?.AbsoluteString, pageUrl, StringComparison.Ordinal);
+if (!message.FrameInfo.MainFrame || message.WebView != view || !IsCurrent())
+{
                 replyHandler(null!, new NSString("Inactive native request."));
                 return;
             }
 
             if (message.Body is not NSString body ||
-                !NativeProtocol.TryParse(body.ToString(), NativeDeviceBridge.SupportedProtocols, out var request, out _))
+                !NativeProtocol.TryParse(body.ToString(), MobileProtocols, out var request, out _))
             {
                 replyHandler(null!, new NSString("Invalid native request."));
                 return;
             }
 
-            replyHandler(new NSString(NativeDeviceBridge.Handle(request!).ToJson()), null!);
+            if (request!.Protocol is "tts" or "scan" or "reminder" or "bridgeack")
+            {
+                owner.HandleMobileOperation(request,
+                    json => replyHandler(new NSString(json), null!),
+                    IsCurrent);
+                return;
+            }
+
+            replyHandler(new NSString(NativeDeviceBridge.Handle(request, MobileFeatures).ToJson()), null!);
         }
     }
 }

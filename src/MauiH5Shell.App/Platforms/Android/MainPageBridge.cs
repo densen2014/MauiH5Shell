@@ -6,18 +6,18 @@ namespace MauiH5Shell.App;
 public partial class MainPage
 {
     private Android.Webkit.WebView? androidBridgeView;
+    private Android.Webkit.WebView? androidDemoBridgeView;
 
     private void InitializeAndroidBridge()
     {
         Browser.HandlerChanged += OnAndroidBridgeHandlerChanged;
+        HomeDemoBrowser.HandlerChanged += OnAndroidDemoBridgeHandlerChanged;
     }
 
     private void OnAndroidBridgeHandlerChanged(object? sender, EventArgs e)
     {
-        if (androidBridgeView is not null && WebViewFeature.IsFeatureSupported("WEB_MESSAGE_LISTENER"))
-        {
-            WebViewCompat.RemoveWebMessageListener(androidBridgeView, "MauiH5Shell");
-        }
+        InvalidateMobileRequests();
+        RemoveAndroidMessageListener(androidBridgeView);
 
         androidBridgeView = Browser.Handler?.PlatformView as Android.Webkit.WebView;
         if (androidBridgeView?.Settings is not null)
@@ -25,9 +25,25 @@ public partial class MainPage
             androidBridgeView.Settings.AllowFileAccess = true;
         }
         RefreshAndroidBridge();
-        if (androidBridgeView is not null && Browser.Source is null)
+        if (androidBridgeView is not null && Browser.Source is null && !string.IsNullOrEmpty(homeUrl))
         {
             Browser.Source = homeUrl;
+        }
+    }
+
+    private void OnAndroidDemoBridgeHandlerChanged(object? sender, EventArgs e)
+    {
+        InvalidateMobileRequests();
+        RemoveAndroidMessageListener(androidDemoBridgeView);
+        androidDemoBridgeView = HomeDemoBrowser.Handler?.PlatformView as Android.Webkit.WebView;
+        RefreshAndroidDemoBridge();
+    }
+
+    private static void RemoveAndroidMessageListener(Android.Webkit.WebView? view)
+    {
+        if (view is not null && WebViewFeature.IsFeatureSupported("WEB_MESSAGE_LISTENER"))
+        {
+            WebViewCompat.RemoveWebMessageListener(view, "MauiH5Shell");
         }
     }
 
@@ -44,11 +60,22 @@ public partial class MainPage
             return;
         }
 
-        WebViewCompat.RemoveWebMessageListener(androidBridgeView, "MauiH5Shell");
-        WebViewCompat.AddWebMessageListener(androidBridgeView, "MauiH5Shell", new HashSet<string> { "*" }, new AndroidMessageListener(this));
+        RemoveAndroidMessageListener(androidBridgeView);
+        WebViewCompat.AddWebMessageListener(androidBridgeView, "MauiH5Shell", new HashSet<string> { "*" }, new AndroidMessageListener(this, isDemo: false));
     }
 
-    private sealed class AndroidMessageListener(MainPage owner) : Java.Lang.Object, WebViewCompat.IWebMessageListener
+    private void RefreshAndroidDemoBridge()
+    {
+        if (androidDemoBridgeView is null || !WebViewFeature.IsFeatureSupported("WEB_MESSAGE_LISTENER"))
+        {
+            return;
+        }
+
+        RemoveAndroidMessageListener(androidDemoBridgeView);
+        WebViewCompat.AddWebMessageListener(androidDemoBridgeView, "MauiH5Shell", new HashSet<string> { "*" }, new AndroidMessageListener(this, isDemo: true));
+    }
+
+    private sealed class AndroidMessageListener(MainPage owner, bool isDemo) : Java.Lang.Object, WebViewCompat.IWebMessageListener
     {
         public void OnPostMessage(Android.Webkit.WebView? view, WebMessageCompat? message, Android.Net.Uri? sourceOrigin, bool isMainFrame, JavaScriptReplyProxy? replyProxy)
         {
@@ -58,18 +85,29 @@ public partial class MainPage
                 return;
             }
 
-            if (!isMainFrame || owner.androidBridgeView != view || view.Url is null)
-            {
-                return;
-            }
+var pageUrl = view.Url;
+bool IsCurrent() => pageUrl is not null && string.Equals(view.Url, pageUrl, StringComparison.Ordinal) &&
+    (isDemo ? owner.showingDemo && owner.androidDemoBridgeView == view
+        : !owner.showingDemo && owner.androidBridgeView == view);
 
-            if (!NativeProtocol.TryParse(message.Data, NativeDeviceBridge.SupportedProtocols, out var request, out var error))
+if (!isMainFrame || !IsCurrent())
+{
+    return;
+}
+
+            if (!NativeProtocol.TryParse(message.Data, MobileProtocols, out var request, out var error))
             {
                 owner.ShowStatus(owner.Text("原生请求无效：", "Solicitud nativa no válida: ", "Invalid native request: ") + error);
                 return;
             }
 
-            replyProxy.PostMessage(NativeDeviceBridge.Handle(request!).ToJson());
+            if (request!.Protocol is "tts" or "scan" or "reminder" or "print" or "printble" or "bridgeack")
+            {
+                owner.HandleMobileOperation(request, replyProxy.PostMessage, IsCurrent);
+                return;
+            }
+
+            replyProxy.PostMessage(NativeDeviceBridge.Handle(request, MobileFeatures).ToJson());
         }
     }
 }

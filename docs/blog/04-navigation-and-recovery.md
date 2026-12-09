@@ -45,9 +45,9 @@ if (!WebAddress.TryParsePage(value, out var address))
 
 点击设置，输入 HTTP、HTTPS 或本地 `file:///` 首页并保存。应用通过 MAUI Preferences 保存地址，重新启动时读取；用户取消或输入错误时保留原设置。本地文件需要应用具有读取权限。
 
-如果保存值不符合当前校验规则，应用使用默认首页并提示用户。生产环境中仍应考虑配置迁移、存储异常和企业管理策略。
+如果保存值不符合当前校验规则，应用使用默认首页并提示用户。从第十三篇起默认首页是内置演示。生产环境中仍应考虑配置迁移、存储异常和企业管理策略。
 
-本章的设置处理方法如下；其中 `Text` 负责选择中、英、西文：
+当前工程的设置处理方法如下；其中 `Text` 负责选择中、英、西文，`InvalidateMobileRequests` 和 `RefreshAndroidBridge` 是后续桥接章节加入的安全处理。如果正在按第四篇初始节点练习，还没有桥接实现，可先不加入对应的条件编译块，随后再补上：
 
 ```csharp
 private async void OnSettingsClicked(object? sender, EventArgs e)
@@ -80,14 +80,21 @@ private async void OnSettingsClicked(object? sender, EventArgs e)
     {
         return;
     }
+    Preferences.Default.Set(HomePreferenceKey, address.AbsoluteUri);
     homeUrl = address.AbsoluteUri;
-    Preferences.Default.Set(HomePreferenceKey, homeUrl);
+#if ANDROID || IOS || MACCATALYST
+    InvalidateMobileRequests();
+#endif
     invalidSavedHome = false;
+#if ANDROID
+    RefreshAndroidBridge();
+#endif
+    ShowWebsite();
     Browser.Source = homeUrl;
 }
 ```
 
-完整字段、读取保存值和辅助方法位于 [MainPage.xaml.cs](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/MainPage.xaml.cs)；设置按钮与事件在 [MainPage.xaml](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/MainPage.xaml) 中连接。Android 清单允许明文流量，Apple 的 WebView 配置允许 HTTP 网页加载；这不改变 HTTP 的安全风险。
+完整字段、读取保存值和辅助方法位于 [MainPage.xaml.cs](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/MainPage.xaml.cs)；设置按钮与事件在 [MainPage.xaml](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/MainPage.xaml) 中连接。这里展示的是当前工程的方法，不要将它误认为第四篇初始节点的完整页面。
 
 ## 3. 拦截不支持的导航
 
@@ -95,11 +102,18 @@ WebView 的 `Navigating` 事件允许 HTTP、HTTPS 和本地 `file:///` 地址�
 
 这只是页面导航的基础限制，**不是完整的网页来源隔离机制**。iframe、重定向及各平台回调行为需要分别验证；下一篇设计原生桥接时不能仅凭本事件判断请求是否可信。
 
-对应的本章事件处理器检查新地址：
+对应的当前事件处理器先使移动端旧网页请求失效，再检查新地址：
 
 ```csharp
 private void OnNavigating(object? sender, WebNavigatingEventArgs e)
 {
+    if (showingDemo && (!Browser.IsVisible || string.Equals(e.Url, "about:blank", StringComparison.OrdinalIgnoreCase)))
+    {
+        return;
+    }
+#if ANDROID || IOS || MACCATALYST
+    InvalidateMobileRequests();
+#endif
     if (!WebAddress.TryParsePage(e.Url, out _))
     {
         e.Cancel = true;
@@ -116,14 +130,13 @@ private void OnNavigating(object? sender, WebNavigatingEventArgs e)
 
 当当前导航报告失败或超时，页面显示提示；用户可以刷新或在设置中返回首页。通过记录最近的导航 URL，避免不同 URL 的旧结果直接覆盖当前状态；同一 URL 的重叠请求仍需要更精细的跨平台处理。
 
-本章保留返回、刷新、首页和设置按钮。后续章节再加入扫码及悬浮工具栏。
+当前页面默认只显示悬浮的“工具”按钮。点击可展开刷新、设置和扫码，闲置五秒后自动收起；其余原生操作仍在设置菜单中。
 
 导航完成时，检查结果是否对应最近一次地址，再更新状态：
 
 ```csharp
 private void OnNavigated(object? sender, WebNavigatedEventArgs e)
 {
-    BackButton.IsEnabled = Browser.CanGoBack;
     if (!string.Equals(pendingUrl, e.Url, StringComparison.Ordinal))
     {
         return;

@@ -106,9 +106,22 @@ await writer.SendAsync(receipt, 20, async (chunk, token) =>
 
 此示例仅支持具有带响应写入特征且接受 ESC/POS 数据的 BLE 设备，不支持仅无响应写入、蓝牙经典串口或厂商私有协议。Apple 和 Windows 的 BLE 接入需单独实现。
 
-## 3. 后续网页调用
+## 3. 从网页调用
 
-本章只开放原生页面。用户自行搜索和选择设备、选择写入特征并确认发送；发送失败可能只写入部分数据，必须先检查打印机再决定是否重试。下一篇接入网页时，也不能允许网页指定设备或写入特征。设备扫描、特征选择与关闭流程见 [BlePrinterPage.xaml.cs](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/BlePrinterPage.xaml.cs)。
+Android 的 `getapis` 返回 `printble` 时，网页可以提交小票文本：
+
+```javascript
+const capabilities = await client.call("getapis");
+if (capabilities.features.includes("printble")) {
+  const result = await client.call("printble", {
+    payload: "ORDER 123\nITEM A  2.00\nTOTAL   2.00",
+    timeoutMs: 120000
+  });
+  console.log(result.sent);
+}
+```
+
+应用使用会话挑战验证请求，并在原生页面预填文本。用户自行搜索和选择设备、选择写入特征并确认发送；网页不能指定设备或写入特征。发送前网页已切换时不执行打印。发送失败可能只写入部分数据，必须先检查打印机再决定是否重试；`sent` 只表示所有 GATT 写入得到响应，不代表已经出纸。网页超时也不能证明打印未发生。完整示例见 `web/demo/print.html`。网页请求校验和页面结果的完整代码见[第十一篇](https://github.com/densen2014/MauiH5Shell/tree/main/docs/blog/11-network-printing.md)，设备扫描、特征选择与关闭流程则见 [BlePrinterPage.xaml.cs](https://github.com/densen2014/MauiH5Shell/tree/course/v2/chapter-16/src/MauiH5Shell.App/BlePrinterPage.xaml.cs)。
 
 ## 4. 测试
 

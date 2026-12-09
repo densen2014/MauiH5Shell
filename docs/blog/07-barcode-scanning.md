@@ -1,6 +1,6 @@
 # 第 7 篇：从原生页面开始扫码
 
-上一章我们让网页获得设备信息。现在来接入相机：扫描商品条码或二维码，是工厂里最常见的设备操作之一。本篇使用 `BarcodeScanning.Native.Maui` 打开独立的原生相机页并向原生调用方返回结果，网页调用留待第十三篇接入。
+上一章我们让网页获得设备信息。现在来接入相机：扫描商品条码或二维码，是工厂里最常见的设备操作之一。本篇使用 `BarcodeScanning.Native.Maui` 打开独立的原生相机页，再通过与网页文档会话绑定的消息通道回传结果。
 
 ## 1. 添加扫码插件
 
@@ -305,9 +305,23 @@ if (result is not null)
 
 连续帧只产生一个结果，页面关闭成功后才完成任务；如果关闭失败，页面保留并允许用户重试。
 
-## 5. 后续接入网页
+## 5. 从网页调用
 
-本章只在主页显示扫码结果，还没有向网页暴露扫码能力。`source` 为 `Camera` 或 `KeyboardOrManual`，用户关闭扫码页返回 `null`。第十三篇接入网页调用时，将检查会话和导航状态，避免旧页面的结果发送给新页面；不能把扫描文本当成可信命令或 HTML。
+使用第十三篇的 SDK，在应用内的主页面调用。桥接不限制来源，只应加载可信页面；建议使用 HTTPS，HTTP 有明文传输及内容被篡改的风险：
+
+```javascript
+const capabilities = await client.call("getapis");
+if (capabilities.features.includes("scan")) {
+  try {
+    const result = await client.call("scan", { timeoutMs: 120000 });
+    console.log(result.value, result.source);
+  } catch (error) {
+    console.error(error.code, error.message);
+  }
+}
+```
+
+`source` 为 `Camera` 或 `KeyboardOrManual`。用户关闭扫码页时返回错误 `Scan cancelled.`；权限未授予时仍可键盘输入。只允许一个扫码页面打开，并发请求得到忙碌错误。扫码请求先通过一次性挑战确认网页会话，导航后旧结果不会交给新页面；如果网页导航发生在扫码过程中，用户仍可关闭原扫码页，但结果会被丢弃。SDK 超时不等于页面已关闭；不能把扫描文本当成可信命令或 HTML。
 
 ## 6. 验证
 
