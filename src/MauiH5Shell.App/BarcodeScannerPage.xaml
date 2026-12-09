@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
+             x:Class="MauiH5Shell.App.BarcodeScannerPage"
+             Title="Scan">
+    <Grid RowDefinitions="*,Auto,Auto,Auto" Padding="12" RowSpacing="8">
+        <scanner:CameraView x:Name="CameraView" OnDetectionFinished="OnDetectionFinished" />
+        <Label x:Name="StatusLabel" Grid.Row="1" Text="Point the camera at a barcode." />
+        <Entry x:Name="KeyboardInput" Grid.Row="2" Placeholder="Barcode or keyboard scanner input"
+               ReturnType="Done" Completed="OnKeyboardInputCompleted" />
+        <Button x:Name="CancelButton" Grid.Row="3" Text="Close" Clicked="OnCancelClicked" />
+    </Grid>
+</ContentPage>
