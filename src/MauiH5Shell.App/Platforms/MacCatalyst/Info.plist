@@ -7,6 +7,8 @@
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan barcodes and QR codes when you choose to use the scanner.</string>
     <!-- The Mac App Store requires you specify if the app uses encryption. -->
     <!-- Please consult https://developer.apple.com/documentation/bundleresources/information_property_list/itsappusesnonexemptencryption -->
     <!-- <key>ITSAppUsesNonExemptEncryption</key> -->
@@ -20,8 +22,6 @@
 	<array>
 		<integer>2</integer>
 	</array>
-	<key>NSCameraUsageDescription</key>
-	<string>Scan barcodes and QR codes when you choose to use the scanner.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.lifestyle</string>
 	<key>UIRequiredDeviceCapabilities</key>

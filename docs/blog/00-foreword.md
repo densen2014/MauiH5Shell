@@ -232,28 +232,28 @@ ESC/POS 与打印机
 
 ## 课程代码节点
 
-仓库保留了从浅到深的本地历史；下表是各章最初可对照的代码节点，后续提交继续补充跨平台桥接和功能。要查看某个节点而不修改工作目录，可使用 `git show <提交号>:<文件路径>`；查看对应差异可用 `git show <提交号>`。
+每章对应 `course/v2/chapter-01` 至 `course/v2/chapter-16` 中的一个分支，这些分支依次组成线性历史。以下分支名是对应章节的代码节点；如需固定当前提交代号，先执行 `git fetch origin`，再使用 `git rev-parse --short origin/course/v2/chapter-13`（替换章节编号）。
 
-| 章节 | 最初代码节点 | 对照内容 |
+| 章节 | 课程代码节点 | 对照内容 |
 |---|---|---|
-| 1 | `4afda6b` | 定义目标和工程基线 |
-| 2 | `79e4428` | MAUI 工程和目标平台 |
-| 3 | `df71e3f` | WebView 基础页面 |
-| 4 | `099bc4b` | 首页设置及恢复 |
-| 5 | `b998177` | 协议解析与结果 |
-| 6 | `3686e06` | Windows 消息与导航状态 |
-| 7 | `de52858` | 原生相机扫码 |
-| 8 | `af38501` | 原生朗读 |
-| 9 | `d47e13d` | 一次性提醒 |
-| 10 | `a150c01` | ESC/POS 字节生成 |
-| 11 | `606757e` | 网络测试打印 |
-| 12 | `5522d8c` | BLE 分包 |
-| 13 | `651e07c` | H5 SDK |
-| 14 | `4d60a13` | 自动化测试 |
-| 15 | `22b434a` | 发布准备 |
-| 16 | `3ebecca` | 键盘扫码输入 |
+| 1 | `course/v2/chapter-01` | 定义目标和工程基线 |
+| 2 | `course/v2/chapter-02` | MAUI 工程和目标平台 |
+| 3 | `course/v2/chapter-03` | WebView 基础页面 |
+| 4 | `course/v2/chapter-04` | 首页设置及恢复 |
+| 5 | `course/v2/chapter-05` | 协议解析与结果 |
+| 6 | `course/v2/chapter-06` | Windows 消息与导航状态 |
+| 7 | `course/v2/chapter-07` | 原生相机扫码 |
+| 8 | `course/v2/chapter-08` | 原生朗读 |
+| 9 | `course/v2/chapter-09` | 一次性提醒 |
+| 10 | `course/v2/chapter-10` | ESC/POS 字节生成 |
+| 11 | `course/v2/chapter-11` | 网络测试打印 |
+| 12 | `course/v2/chapter-12` | BLE 分包 |
+| 13 | `course/v2/chapter-13` | H5 SDK 与本地演示 |
+| 14 | `course/v2/chapter-14` | 自动化测试 |
+| 15 | `course/v2/chapter-15` | 发布准备 |
+| 16 | `course/v2/chapter-16` | 键盘扫码与销售演示 |
 
-文章正文也介绍这些节点之后的改进，因此最新文章中的某些代码不在较早节点中。历史包含方案提交和后续完善提交，**并非严格的一篇对应且仅对应一次提交**；不要将上表误认为只有 16 次提交。
+课程分支每章一个提交；后续章节在上一章的基础上累积改进。分支可能因修复而更新，记录的具体提交代号则指向更新前的版本。查看某一章而不切换工作目录，可使用 `git show origin/course/v2/chapter-13`；跟随课程更新 `main` 时，可按顺序使用 `git merge --ff-only origin/course/v2/chapter-02`，再合并后续章节。
 
 ## 当前源码索引
 

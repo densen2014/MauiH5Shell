@@ -1,0 +1,21 @@
+:root { color-scheme: light; --bg: #f4f6fb; --surface: #fff; --text: #19233b; --muted: #56647b; --border: #dce4ef; --primary: #315cda; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #101827; --surface: #1d293b; --text: #edf3ff; --muted: #b7c4d9; --border: #394960; --primary: #a7c0ff; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { max-width: 760px; margin: 0 auto; padding: 24px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+h1 { margin: 24px 0; font-size: clamp(1.7rem, 5vw, 2.4rem); }
+label { display: block; margin: 16px 0 6px; font-weight: 600; }
+input, textarea, select { display: block; width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+button, a { display: inline-block; font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 10px 16px; margin: 12px 8px 0 0; border-radius: 8px; cursor: pointer; text-decoration: none; }
+button:not(:disabled):hover, a:hover { border-color: var(--primary); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+pre, output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+[role="status"] { color: var(--muted); }
+.pos-tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.pos-tabs button { flex: 1 1 0; min-width: 0; margin: 0; padding: 10px 6px; border: 0; background: transparent; overflow-wrap: anywhere; }
+.pos-tabs button[aria-selected="true"] { background: var(--primary); color: var(--surface); font-weight: 700; }
+.pos-panel { margin-top: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
+.pos-panel h2 { margin-top: 0; }
+.pos-panel select, .pos-panel input { background: var(--bg); }
+@media (max-width: 480px) { body.pos-demo { padding: 16px; } .pos-panel { padding: 16px; } }
