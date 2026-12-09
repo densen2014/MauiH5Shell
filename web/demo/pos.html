@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="demo.css">
+  <script type="module" src="demo-theme.mjs"></script>
+  <title>Sales demo</title>
+</head>
+<body class="pos-demo">
+  <h1 data-i18n="title">Sales demo</h1>
+  <p data-i18n="notice">Demo only. No payment is processed.</p>
+  <div class="pos-tabs" role="tablist" aria-label="Sales demo">
+    <button id="tab-products" type="button" role="tab" aria-selected="true" aria-controls="panel-products" data-i18n="products">Products</button>
+    <button id="tab-sale" type="button" role="tab" aria-selected="false" aria-controls="panel-sale" tabindex="-1" data-i18n="sale">Sale</button>
+    <button id="tab-receipt" type="button" role="tab" aria-selected="false" aria-controls="panel-receipt" tabindex="-1" data-i18n="receipt">Last receipt</button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="panel-products" class="pos-panel" role="tabpanel" aria-labelledby="tab-products">
+  <h2 data-i18n="products">Products</h2>
+  <form id="product-form">
+    <label for="code" data-i18n="code">Barcode</label>
+    <input id="code" maxlength="120" required>
+    <label for="name" data-i18n="name">Name (printable ASCII)</label>
+    <input id="name" maxlength="40" required>
+    <label for="price" data-i18n="price">Price</label>
+    <input id="price" type="number" min="0" max="999999.99" step="0.01" required>
+    <button data-i18n="save">Save product</button>
+    <button id="cancel-edit" type="button" hidden data-i18n="cancelEdit">Cancel edit</button>
+  </form>
+  <div id="products"></div>
+  <label for="label-transport" data-i18n="transport">Printer connection</label>
+  <select id="label-transport"><option value="print">Network</option><option value="printble">Bluetooth</option></select>
+  </section>
+  <section id="panel-sale" class="pos-panel" role="tabpanel" aria-labelledby="tab-sale" hidden>
+  <h2 data-i18n="sale">Sale</h2>
+  <p data-i18n="snapshot">The cart retains the name and price from when an item was added.</p>
+  <label for="sale-code" data-i18n="scanCode">Scan or enter barcode</label>
+  <input id="sale-code" maxlength="120">
+  <button id="add" type="button" data-i18n="add">Add to sale</button>
+  <button id="scan" type="button" disabled data-i18n="scan">Scan</button>
+  <div id="cart"></div>
+  <p id="total"></p>
+  <button id="checkout" type="button" data-i18n="checkout">Complete demo sale</button>
+  </section>
+  <section id="panel-receipt" class="pos-panel" role="tabpanel" aria-labelledby="tab-receipt" hidden>
+  <h2 data-i18n="receipt">Last receipt</h2>
+  <pre id="receipt"></pre>
+  <label for="transport" data-i18n="transport">Printer connection</label>
+  <select id="transport"><option value="print">Network</option><option value="printble">Bluetooth</option></select>
+  <button id="print-receipt" type="button" disabled data-i18n="printReceipt">Print receipt</button>
+  </section>
+  <script type="module" src="pos.mjs"></script>
+</body>
+</html>

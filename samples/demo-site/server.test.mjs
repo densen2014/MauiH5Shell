@@ -13,6 +13,9 @@ test("serves only demo assets with suitable MIME types", async () => {
     assert.match(await page.text(), /MAUI H5 Shell/);
     const module = await fetch(`${origin}/shell-sdk/shell-sdk.mjs`);
     assert.match(module.headers.get("content-type"), /^text\/javascript/);
+    assert.equal((await fetch(`${origin}/demo/pos.html`)).status, 200);
+    assert.match((await fetch(`${origin}/demo/pos.mjs`)).headers.get("content-type"), /^text\/javascript/);
+    assert.match((await fetch(`${origin}/demo/pos-model.mjs`)).headers.get("content-type"), /^text\/javascript/);
     assert.equal((await fetch(`${origin}/README.md`)).status, 404);
     assert.equal((await fetch(`${origin}/demo/index.html`, { method: "POST" })).status, 405);
   } finally {

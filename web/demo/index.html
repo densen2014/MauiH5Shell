@@ -39,7 +39,8 @@
         : ["Device capability demos", "Dark mode", "Light mode", "Device info", "View platform and available features", "Scan", "Camera and keyboard scanner", "Speech", "Read text aloud", "Reminder", "Create a local reminder", "Print", "Network and Bluetooth receipts"];
     document.documentElement.lang = lang.startsWith("zh") ? "zh" : lang.startsWith("es") ? "es" : "en";
     document.getElementById("subtitle").textContent = labels[0];
-    const pages = ["device-info.html", "scan.html", "speech.html", "reminder.html", "print.html"];
+    const pages = ["device-info.html", "scan.html", "speech.html", "reminder.html", "print.html", "pos.html"];
+    labels.push(...(lang.startsWith("zh") ? ["销售演示", "商品、扫码、标签与小票"] : lang.startsWith("es") ? ["Venta", "Productos, escaneo, etiquetas y recibos"] : ["Sales demo", "Products, scanning, labels and receipts"]));
     const cards = document.getElementById("cards");
     for (let i = 0; i < pages.length; i++) {
       const link = document.createElement("a");
