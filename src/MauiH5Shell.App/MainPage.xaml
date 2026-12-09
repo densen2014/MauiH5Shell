@@ -4,11 +4,12 @@
              x:Class="MauiH5Shell.App.MainPage"
              Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="Auto,Auto,*">
-        <Grid Padding="12,8" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
+        <Grid Padding="12,8" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
             <Button x:Name="BackButton" Grid.Column="0" Text="Back" Clicked="OnBackClicked" IsEnabled="False" />
             <Button x:Name="RefreshButton" Grid.Column="1" Text="Refresh" Clicked="OnRefreshClicked" />
             <Button x:Name="HomeButton" Grid.Row="1" Grid.Column="0" Text="Home" Clicked="OnHomeClicked" />
             <Button x:Name="SettingsButton" Grid.Row="1" Grid.Column="1" Text="Settings" Clicked="OnSettingsClicked" />
+            <Button x:Name="ScanButton" Grid.Row="2" Grid.ColumnSpan="2" Text="Scan" Clicked="OnScanClicked" />
         </Grid>
         <Label x:Name="StatusLabel" Grid.Row="1" Margin="12,0,12,8" IsVisible="False" />
         <WebView x:Name="Browser" Grid.Row="2" Navigating="OnNavigating" Navigated="OnNavigated" />
