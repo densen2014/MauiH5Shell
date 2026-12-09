@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using MauiH5Shell.Core.Navigation;
+using MauiH5Shell.Core.Speech;
 
 namespace MauiH5Shell.App;
 
@@ -10,6 +11,7 @@ public partial class MainPage : ContentPage
     private string homeUrl = DefaultHomeUrl;
     private string? pendingUrl;
     private bool invalidSavedHome;
+    private CancellationTokenSource? speechCancellation;
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     public MainPage()
@@ -31,6 +33,8 @@ public partial class MainPage : ContentPage
                 HomeButton.Text = "首页";
                 SettingsButton.Text = "设置";
                 ScanButton.Text = "扫码";
+                SpeakButton.Text = "朗读";
+                StopSpeechButton.Text = "停止朗读";
                 break;
             case "es":
                 BackButton.Text = "Atrás";
@@ -38,6 +42,8 @@ public partial class MainPage : ContentPage
                 HomeButton.Text = "Inicio";
                 SettingsButton.Text = "Ajustes";
                 ScanButton.Text = "Escanear";
+                SpeakButton.Text = "Leer";
+                StopSpeechButton.Text = "Detener";
                 break;
             default:
                 BackButton.Text = "Back";
@@ -45,6 +51,8 @@ public partial class MainPage : ContentPage
                 HomeButton.Text = "Home";
                 SettingsButton.Text = "Settings";
                 ScanButton.Text = "Scan";
+                SpeakButton.Text = "Speak";
+                StopSpeechButton.Text = "Stop";
                 break;
         }
 
@@ -103,6 +111,72 @@ public partial class MainPage : ContentPage
         {
             ScanButton.IsEnabled = true;
         }
+    }
+
+    private async void OnSpeakClicked(object? sender, EventArgs e)
+    {
+        SpeakButton.IsEnabled = false;
+        try
+        {
+            var value = await DisplayPromptAsync(
+                Text("朗读", "Leer", "Speak"),
+                Text("输入要朗读的内容", "Introduzca el texto", "Enter text to speak"),
+                Text("朗读", "Leer", "Speak"),
+                Text("取消", "Cancelar", "Cancel"),
+                maxLength: SpeechText.MaximumLength);
+            if (value is null)
+            {
+                return;
+            }
+
+            if (!SpeechText.IsValid(value))
+            {
+                await DisplayAlertAsync(
+                    Text("内容无效", "Texto no válido", "Invalid text"),
+                    Text("请输入要朗读的内容。", "Introduzca el texto que desea leer.", "Enter text to speak."),
+                    "OK");
+                return;
+            }
+
+            using var cancellation = new CancellationTokenSource();
+            speechCancellation = cancellation;
+            StopSpeechButton.IsEnabled = true;
+            try
+            {
+                await TextToSpeech.Default.SpeakAsync(value, cancelToken: cancellation.Token);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                speechCancellation = null;
+                StopSpeechButton.IsEnabled = false;
+            }
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            await DisplayAlertAsync(
+                Text("朗读失败", "Error de lectura", "Speech failed"),
+                Text("无法使用系统语音。", "No se puede utilizar la voz del sistema.", "System speech is unavailable."),
+                "OK");
+        }
+        finally
+        {
+            SpeakButton.IsEnabled = true;
+        }
+    }
+
+    private void OnStopSpeechClicked(object? sender, EventArgs e)
+    {
+        speechCancellation?.Cancel();
+    }
+
+    protected override void OnDisappearing()
+    {
+        speechCancellation?.Cancel();
+        base.OnDisappearing();
     }
 
     private async void OnSettingsClicked(object? sender, EventArgs e)
