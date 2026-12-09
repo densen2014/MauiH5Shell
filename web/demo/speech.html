@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="demo.css">
+  <script type="module" src="demo-theme.mjs"></script>
+  <title>Speech</title>
+</head>
+<body>
+  <h1 id="title">Speech</h1>
+  <label for="text" id="label">Text</label>
+  <input id="text" maxlength="1000">
+  <button id="speak" disabled>Speak</button>
+  <p id="status" role="status"></p>
+  <script type="module">
+    import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
+    const language = navigator.language.toLowerCase();
+    const labels = language.startsWith("zh")
+      ? ["朗读", "内容", "朗读", "当前环境不支持网页朗读。", "请输入内容。", "朗读完成。"]
+      : language.startsWith("es")
+        ? ["Lectura", "Texto", "Leer", "La lectura web no está disponible.", "Introduzca texto.", "Lectura completada."]
+        : ["Speech", "Text", "Speak", "Web speech is unavailable.", "Enter text.", "Speech completed."];
+    document.documentElement.lang = language.startsWith("zh") ? "zh" : language.startsWith("es") ? "es" : "en";
+    document.title = document.getElementById("title").textContent = labels[0];
+    document.getElementById("label").textContent = labels[1];
+    const button = document.getElementById("speak");
+    const input = document.getElementById("text");
+    const status = document.getElementById("status");
+    button.textContent = labels[2];
+    let client;
+    async function initialize() {
+      client = new ShellClient();
+      const current = client;
+      button.disabled = true;
+      try {
+        const capabilities = await current.call("getapis");
+        if (client !== current) return;
+        button.disabled = !capabilities.features.includes("tts");
+        status.textContent = button.disabled ? labels[3] : "";
+      } catch (error) {
+        if (client === current) status.textContent = error.code === "unavailable" ? labels[3] : error.message;
+      }
+    }
+    button.onclick = async () => {
+      if (!input.value.trim()) {
+        status.textContent = labels[4];
+        return;
+      }
+      button.disabled = true;
+      const current = client;
+      try {
+        await current.call("tts", { payload: input.value, timeoutMs: 120000 });
+        if (client === current) status.textContent = labels[5];
+      } catch (error) {
+        if (client === current) status.textContent = error.message;
+      } finally {
+        if (client === current) button.disabled = false;
+      }
+    };
+    window.addEventListener("pagehide", () => { client?.dispose(); client = null; });
+    window.addEventListener("pageshow", event => { if (event.persisted) initialize(); });
+    initialize();
+  </script>
+</body>
+</html>

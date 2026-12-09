@@ -2,7 +2,7 @@
 
 上一章通过系统语音提供即时提示。交班前检查设备，或者提醒操作员处理任务，则可以从本机提醒开始。本章使用 `Plugin.LocalNotification`，实现由用户在原生页面添加、查看和取消的一次性提醒。
 
-本章支持多条一次性提醒；网页入口将在第十三篇接入，没有重复规则。通知交给操作系统调度，不是云同步或准时送达的保证。
+本章支持多条一次性提醒，并在 Android/iOS 提供需用户确认的 `reminder://schedule`；没有重复规则。通知交给操作系统调度，不是云同步或准时送达的保证。
 
 ## 1. 注册插件和权限
 
@@ -71,7 +71,7 @@ public static class ReminderValidation
 
 ## 3. 请求权限并调度
 
-`ReminderPage.xaml.cs` 使用 `ReminderScheduler`：它检查通知权限，读取插件的待发送及已送达通知列表，避开已使用 ID，再提交一次性请求。后续网页入口也会复用它：
+`ReminderPage.xaml.cs` 与网页桥共用 `ReminderScheduler`：它检查通知权限，读取插件的待发送及已送达通知列表，避开已使用 ID，再提交一次性请求：
 
 ```csharp
 if (!await service.AreNotificationsEnabled() &&
@@ -198,9 +198,23 @@ internal static class ReminderScheduler
 #endif
 ```
 
-## 4. 后续网页调用
+## 4. 从网页创建一次性提醒
 
-本章尚未开放网页提醒。后续接入时需要确认用户意图，并在授权及提交前重新检查网页会话、时间和时区；提交系统后即使网页超时或导航也可能已生效，重试前应先检查原生列表。
+网页先检查能力，然后提供本机当地时间和内容：
+
+```javascript
+const capabilities = await client.call("getapis");
+if (capabilities.features.includes("reminder")) {
+  const result = await client.call("reminder", {
+    payload: "schedule",
+    parameters: { time: "2030-01-02T09:30", message: "检查设备" },
+    timeoutMs: 120000
+  });
+  console.log(result.id, result.notifyTime);
+}
+```
+
+完整页面见 `web/demo/reminder.html`。时间使用 `yyyy-MM-ddTHH:mm`、不带时区的设备当地墙上时间；内容不超过 500 字符，不能包含控制字符。桥接使用一次性挑战并显示原生确认框，确认后重新检查文档、时间与时区，再检查权限和提交。取消或拒绝权限返回错误。原生及网页入口共用 ID 分配锁；网页暂不支持指定 ID、列出、修改、取消或重复，已创建的提醒可在原生提醒页管理。提交系统后即使网页超时或导航也可能已生效，重试前应先检查原生列表。
 
 ## 5. 后续如何扩展
 

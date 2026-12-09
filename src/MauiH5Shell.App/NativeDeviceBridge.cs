@@ -7,7 +7,7 @@ internal static class NativeDeviceBridge
     internal static readonly IReadOnlySet<string> SupportedProtocols =
         new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo" };
 
-    internal static NativeResult Handle(NativeRequest request)
+    internal static NativeResult Handle(NativeRequest request, IReadOnlySet<string>? supportedProtocols = null)
     {
         try
         {
@@ -17,7 +17,7 @@ internal static class NativeDeviceBridge
                 {
                     protocolVersion = 1,
                     platform = DeviceInfo.Current.Platform.ToString(),
-                    features = SupportedProtocols.OrderBy(name => name).ToArray()
+                    features = (supportedProtocols ?? SupportedProtocols).OrderBy(name => name).ToArray()
                 },
                 "deviceinfo" => new
                 {

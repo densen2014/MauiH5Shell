@@ -2,20 +2,17 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MauiH5Shell.App.MainPage">
-    <Grid RowDefinitions="Auto,Auto,*">
-        <Grid Padding="12,8" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
-            <Button x:Name="BackButton" Grid.Column="0" Text="Back" Clicked="OnBackClicked" IsEnabled="False" />
-            <Button x:Name="RefreshButton" Grid.Column="1" Text="Refresh" Clicked="OnRefreshClicked" />
-            <Button x:Name="HomeButton" Grid.Row="1" Grid.Column="0" Text="Home" Clicked="OnHomeClicked" />
-            <Button x:Name="SettingsButton" Grid.Row="1" Grid.Column="1" Text="Settings" Clicked="OnSettingsClicked" />
-            <Button x:Name="ScanButton" Grid.Row="2" Grid.ColumnSpan="2" Text="Scan" Clicked="OnScanClicked" />
-            <Button x:Name="SpeakButton" Grid.Row="3" Text="Speak" Clicked="OnSpeakClicked" />
-            <Button x:Name="StopSpeechButton" Grid.Row="3" Grid.Column="1" Text="Stop" Clicked="OnStopSpeechClicked" IsEnabled="False" />
-            <Button x:Name="ReminderButton" Grid.Row="4" Grid.ColumnSpan="2" Text="Reminder" Clicked="OnReminderClicked" />
-            <Button x:Name="PrinterButton" Grid.Row="5" Grid.ColumnSpan="2" Text="Network printer" Clicked="OnPrinterClicked" />
-            <Button x:Name="BlePrinterButton" Grid.Row="6" Grid.ColumnSpan="2" Text="Bluetooth printer" Clicked="OnBlePrinterClicked" />
-        </Grid>
-        <Label x:Name="StatusLabel" Grid.Row="1" Margin="12,0,12,8" IsVisible="False" />
-        <WebView x:Name="Browser" Grid.Row="2" Navigating="OnNavigating" Navigated="OnNavigated" />
+    <Grid RowDefinitions="Auto,*">
+        <Label x:Name="StatusLabel" Margin="12,4" IsVisible="False" />
+        <WebView x:Name="Browser" Grid.Row="1" Navigating="OnNavigating" Navigated="OnNavigated" />
+        <Border x:Name="FloatingToolbar" Grid.Row="1" HorizontalOptions="End" VerticalOptions="End"
+                Margin="12" Padding="6" BackgroundColor="#EEF2F8" Stroke="#CFD8E6"
+                StrokeShape="RoundRectangle 18">
+            <HorizontalStackLayout Spacing="4">
+                <Button x:Name="RefreshButton" Text="Refresh" Clicked="OnRefreshClicked" />
+                <Button x:Name="SettingsButton" Text="Settings" Clicked="OnToolbarSettingsClicked" />
+                <Button x:Name="ScanButton" Text="Scan" Clicked="OnScanClicked" />
+            </HorizontalStackLayout>
+        </Border>
     </Grid>
 </ContentPage>
