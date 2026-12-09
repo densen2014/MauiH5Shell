@@ -1,19 +1,19 @@
 # 第 5 篇：设计安全的原生桥接
 
-上一篇我们让应用打开 HTTPS 网页。这一篇先不急着连接相机：先设计网页和原生端说什么、如何对应请求和结果，以及谁有权调用。
+上一篇我们让应用配置网页地址并处理加载失败。这一篇先不急着连接相机：先设计网页和原生端说什么、如何对应请求和结果，以及谁有权调用。
 
-本章参考 FichUp 的 `scheme://` 协议和 `fichup:native-result` 事件，先实现平台无关的协议解析和结果模型。它们本身不是 WebView 传输层，下一篇会先实现 Windows 的消息通道。
+本章使用 `scheme://` 协议和 `mauih5shell:native-result` 事件，先实现平台无关的协议解析和结果模型。它们本身不是 WebView 传输层，下一篇会先实现 Windows 的消息通道。
 
 ## 1. 约定一次请求
 
-FichUp 通过自定义协议表达能力。路径是正文，查询参数携带选项及请求标识：
+这里通过自定义协议表达能力。路径是正文，查询参数携带选项及请求标识：
 
 ```text
 tts://Hello%20world?voice=en&requestId=req-1
 deviceinfo://?requestId=req-2
 ```
 
-路径和值应由网页使用 `encodeURIComponent` 编码。每次调用生成唯一 `requestId`，才能让并发请求找到各自的结果。本项目要求 ID 非空且不超过 128 字符；重复参数和超过 8192 字符的请求会被拒绝。这些是本项目的约束，FichUp 本身并没有完全相同的限制。
+路径和值应由网页使用 `encodeURIComponent` 编码。每次调用生成唯一 `requestId`，才能让并发请求找到各自的结果。本项目要求 ID 非空且不超过 128 字符；重复参数和超过 8192 字符的请求会被拒绝。
 
 新增 `src/MauiH5Shell.Core/Bridge/NativeRequest.cs`，把解析后的协议名、请求标识、正文和参数分开保存：
 
@@ -156,7 +156,7 @@ public static class NativeProtocol
 
 ## 3. 统一结果
 
-`NativeResult.cs` 使用 JSON 特性固定外层字段名，与 FichUp 的结果外壳一致：
+`NativeResult.cs` 使用 JSON 特性固定外层字段名：
 
 ```csharp
 using System.Text.Json;
@@ -190,7 +190,7 @@ Console.WriteLine(result.ToJson());
 {"protocol":"deviceinfo","requestId":"req-2","ok":true,"data":{"platform":"Android"},"error":null}
 ```
 
-下一篇由 Windows 平台消息通道把这个对象交给网页的 `fichup:native-result` 事件。传递给 JavaScript 时必须使用安全的 JSON 序列化，不要把网页提供的字符串直接拼成脚本。
+下一篇由 Windows 平台消息通道把这个对象交给网页的 `mauih5shell:native-result` 事件。传递给 JavaScript 时必须使用安全的 JSON 序列化，不要把网页提供的字符串直接拼成脚本。
 
 ## 4. 信任边界
 

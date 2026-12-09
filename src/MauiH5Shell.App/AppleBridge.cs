@@ -46,8 +46,9 @@ public partial class MainPage
             var scheme = origin.Protocol;
             var port = origin.Port;
             if (!message.FrameInfo.MainFrame || message.WebView != view || owner.appleBridgeController != controller ||
-                !string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) ||
-                !Uri.TryCreate($"https://{(host.Contains(':') ? $"[{host}]" : host)}:{(port == 0 ? 443 : port)}/", UriKind.Absolute, out var source) ||
+                !(string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(scheme, "http", StringComparison.OrdinalIgnoreCase)) ||
+                !Uri.TryCreate($"{scheme}://{(host.Contains(':') ? $"[{host}]" : host)}:{(port == 0 ? (scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ? 443 : 80) : port)}/", UriKind.Absolute, out var source) ||
                 !TrustedOrigin.Matches(source.AbsoluteUri, owner.homeUrl) ||
                 !TrustedOrigin.Matches(view.Url?.AbsoluteString, owner.homeUrl))
             {

@@ -17,6 +17,7 @@ public partial class NetworkPrinterPage : ContentPage
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
     private readonly TaskCompletionSource<NetworkPrintOutcome> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Func<bool>? maySubmit;
+    private readonly byte[]? structuredBytes;
     private bool printing;
     private bool sent;
     private bool uncertain;
@@ -24,10 +25,11 @@ public partial class NetworkPrinterPage : ContentPage
 
     internal Task<NetworkPrintOutcome> Result => completion.Task;
 
-    public NetworkPrinterPage(string? receipt = null, Func<bool>? maySubmit = null)
+    public NetworkPrinterPage(string? receipt = null, Func<bool>? maySubmit = null, byte[]? structuredBytes = null)
     {
         InitializeComponent();
         this.maySubmit = maySubmit;
+        this.structuredBytes = structuredBytes;
         if (receipt is not null)
         {
             ReceiptEditor.Text = receipt;
@@ -36,6 +38,11 @@ public partial class NetworkPrinterPage : ContentPage
         AddressLabel.Text = Text("局域网 IPv4 地址", "Dirección IPv4 local", "Local IPv4 address");
         PortLabel.Text = Text("端口", "Puerto", "Port");
         ReceiptLabel.Text = Text("小票内容（可打印 ASCII）", "Texto del recibo (ASCII imprimible)", "Receipt text (printable ASCII)");
+        if (structuredBytes is not null)
+        {
+            ReceiptLabel.Text = Text("打印内容（含条码、二维码和切纸选项）", "Contenido de impresión y opciones", "Print content and options");
+            ReceiptEditor.IsReadOnly = true;
+        }
         PrintButton.Text = Text("打印小票", "Imprimir recibo", "Print receipt");
         CloseButton.Text = Text("关闭", "Cerrar", "Close");
 #if !WINDOWS && !ANDROID
@@ -68,7 +75,7 @@ public partial class NetworkPrinterPage : ContentPage
         byte[] bytes;
         try
         {
-            bytes = PrintableReceipt.Build(ReceiptEditor.Text);
+            bytes = structuredBytes ?? PrintableReceipt.Build(ReceiptEditor.Text);
         }
         catch (ArgumentException)
         {

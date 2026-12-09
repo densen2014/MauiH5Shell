@@ -1,10 +1,10 @@
 # 第 13 篇：整理 H5 SDK 和演示页面
 
-网页不必在每个按钮里重复生成请求 ID、监听回调和处理超时。本章把 Windows WebView2、Android WebKit 和 Apple WebKit 消息通道封装为小型 JavaScript 模块，并继续使用 FichUp 风格的协议与结果字段。
+上一章通过 BLE 分包向打印机发送小票。回到网页端，我们不必在每个按钮里重复生成请求 ID、监听回调和处理超时。本章把 Windows WebView2、Android WebKit 和 Apple WebKit 消息通道封装为小型 JavaScript 模块，使用统一的协议与结果字段。
 
 ## 1. 从页面调用
 
-`web/shell-sdk/shell-sdk.mjs` 导出 `ShellClient`。部署时保持它与 `web/demo` 的相对目录结构，使用 HTTPS，服务器须以 JavaScript MIME 类型提供 `.mjs` 文件。
+`web/shell-sdk/shell-sdk.mjs` 导出 `ShellClient`。部署时保持它与 `web/demo` 的相对目录结构，优先使用 HTTPS；内网 HTTP 仅在了解明文风险后使用。服务器须以 JavaScript MIME 类型提供 `.mjs` 文件。
 
 ```javascript
 import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
@@ -22,6 +22,58 @@ try {
 ```
 
 各平台消息通道均提供 `getapis`、`deviceinfo`、`tts` 和 `scan`；Android/iOS 还提供需用户确认的 `reminder`，Windows/Android 提供需用户确认的网络小票 `print`，Android 另有 BLE 小票 `printble`。Android 需要支持 Web Message Listener 的系统 WebView。普通浏览器会得到 `unavailable`。扫码调用可参见 `web/demo/scan.html`，提醒与打印调用参见 `web/demo/reminder.html`、`web/demo/print.html`；扫码结果通过 `textContent` 展示，不把识别文本作为 HTML 或命令执行。
+
+`web/demo/index.html` 汇总了这些页面的入口，支持在演示目录中切换明暗主题。要让示例调用原生能力，目前仍需将 `web/demo` 和 `web/shell-sdk` 按目录结构部署在已配置的 HTTP 或 HTTPS 同源站点；HTTP 页面可能被篡改，应优先使用 HTTPS。直接在浏览器打开本地文件只可浏览页面，不能证明原生桥已接入。离线文件桥接需要单独实现本地内容来源的信任隔离，不能把任意本地 HTML 都视为可信。
+
+应用的设置菜单提供“本地演示”入口，使用独立的 `HybridWebView` 加载随应用打包的网页。这个预览不连接设备桥；返回即可回到业务首页，不会修改首页地址。离线演示中的扫码和打印按钮不可用，部署到受信任站点后才能调用原生能力。
+
+### 本机预览
+
+安装 Node.js 后，在仓库根目录运行：
+
+```powershell
+node .\samples\demo-site\server.mjs
+```
+
+在同一台电脑的浏览器中打开 `http://127.0.0.1:8080/demo/index.html`，可以依次打开演示页面并切换明暗主题。普通浏览器没有原生消息通道，因此设备按钮会提示不可用；这不是扫码或打印故障。完成后在运行服务器的终端按 Ctrl+C。
+
+打印演示可以选择 Code 128 条码、二维码和切纸；原生打印页显示结构化内容并要求确认，打印机需支持对应 ESC/POS 指令及切刀。销售演示提供本地商品的新增、编辑、删除，扫码或手输加入购物车、标签、小票及演示结账；数据保存在浏览器本地，不处理支付、不连接真实商品数据库。购物车保留商品加入时的名称和价格快照；改价后需删除并重新加入才能使用新价格。为兼容当前打印文本编码，商品编码和品名限可打印 ASCII。
+
+销售演示分为“商品管理”“销售”和“最近小票”三个标签页。商品标签和小票各自可选择打印连接，切换时保持同步；完成演示销售后自动进入小票页。
+
+例如，在部署到同一站点的模块脚本中，可按下面方式请求打印；用户仍需在原生界面选择打印机并确认：
+
+```javascript
+import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
+
+const client = new ShellClient();
+const receipt = {
+  text: "DEMO SALE\nAPPLE x2 5.00\nTOTAL 5.00",
+  barcode: "ORDER123",
+  qr: "ORDER123",
+  cut: true
+};
+try {
+  const capabilities = await client.call("getapis");
+  if (!capabilities.features.includes("print") || !capabilities.features.includes("structuredprint")) {
+    throw new Error("Structured network printing is unavailable.");
+  }
+  await client.call("print", {
+    payload: JSON.stringify(receipt),
+    parameters: { format: "structured-v1" },
+    timeoutMs: 120000
+  });
+  console.log("Data sent; check the printer.");
+} catch (error) {
+  console.error(error.message);
+} finally {
+  client.dispose();
+}
+```
+
+使用 Android BLE 时将协议名换成 `printble`，并在原生页面选择设备和可写特征。条码、二维码和切刀是否工作取决于打印机；发送成功不等于已出纸。发送失败或超时后应先检查纸面，避免重复打印。
+
+此服务器只监听开发机的回环地址，不是生产部署方案。模拟器或手机的 `127.0.0.1` 不一定指向开发机；要在其他设备测试，需要将网页部署到设备可访问的受控站点，并在应用设置中配置该站点的首页地址。
 
 ## 2. 请求和结果如何对应
 
@@ -41,13 +93,18 @@ if (result.ok) {
 }
 ```
 
-SDK 还将格式正确的原生结果转发为 `fichup:native-result` DOM 事件，兼容手动监听的页面。Apple Promise 回复仅能匹配其原请求，超时后旧回复不会影响重用相同 ID 的新请求。与 FichUp 原有实现不同，本项目用平台消息发送，而非跳转 `location.href`。超时只表示页面未及时收到结果，不能证明具有副作用的原生操作没有发生；不能自动重试打印。
+SDK 还将格式正确的原生结果转发为 `mauih5shell:native-result` DOM 事件，供手动监听的页面使用；旧事件名称需要迁移。Apple Promise 回复仅能匹配其原请求，超时后旧回复不会影响重用相同 ID 的新请求。本项目用平台消息发送，而非跳转 `location.href`。超时只表示页面未及时收到结果，不能证明具有副作用的原生操作没有发生；不能自动重试打印。
 
 ## 3. 完整 SDK
 
 把下面的代码保存为 `web/shell-sdk/shell-sdk.mjs`；调用页面使用前面的 `import` 语句引入：
 
 ```javascript
+function randomId() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
+
 export class NativeBridgeError extends Error {
   constructor(code, message) {
     super(message);
@@ -57,7 +114,7 @@ export class NativeBridgeError extends Error {
 }
 
 export class ShellClient {
-  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell ?? globalThis.window?.webkit?.messageHandlers?.MauiH5Shell, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
+  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell ?? globalThis.window?.webkit?.messageHandlers?.MauiH5Shell, timeoutMs = 15000, createId = randomId } = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
       throw new RangeError("timeoutMs must be positive.");
     }
@@ -108,7 +165,7 @@ export class ShellClient {
     let session = null;
     if (["tts", "scan", "reminder", "print", "printble"].includes(protocol)) {
       try {
-        session = globalThis.crypto.randomUUID().replaceAll("-", "");
+        session = randomId();
       } catch {
         return Promise.reject(new NativeBridgeError("unavailable", "Cannot create a document session."));
       }
@@ -193,7 +250,7 @@ export class ShellClient {
       return;
     }
     if (globalThis.window && typeof globalThis.CustomEvent === "function") {
-      globalThis.window.dispatchEvent(new CustomEvent("fichup:native-result", { detail: result }));
+      globalThis.window.dispatchEvent(new CustomEvent("mauih5shell:native-result", { detail: result }));
     }
     if (!pending || pending.protocol !== result.protocol) {
       return;
@@ -239,5 +296,7 @@ node --test .\web\shell-sdk\shell-sdk.test.mjs
 ```
 
 测试包括乱序及重复响应、协议不匹配、错误、超时、清理、参数编码、重复 ID 和传输异常。真实 WebView 中还应验证主框架、跨站导航与平台差异。
+
+下一篇把核心测试、网页测试和设备验证组织成一套可重复执行的检查流程。
 
 [返回系列总序](00-foreword.md)

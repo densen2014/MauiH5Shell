@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
+using MauiH5Shell.Core.Printing;
 
 namespace MauiH5Shell.App;
 
@@ -13,9 +14,11 @@ public partial class MainPage
         }
         try
         {
+            var structured = request.Parameters.TryGetValue("format", out var format) && format == "structured-v1";
+            var bytes = structured ? StructuredReceipt.Build(request.Payload) : null;
             var outcome = request.Protocol == "printble"
-                ? await OpenBlePrinterAsync(request.Payload, maySubmit)
-                : await OpenNetworkPrinterAsync(request.Payload, maySubmit);
+                ? await OpenBlePrinterAsync(request.Payload, maySubmit, bytes)
+                : await OpenNetworkPrinterAsync(request.Payload, maySubmit, bytes);
             return outcome switch
             {
                 NetworkPrintOutcome.Sent => PrintResult(request, true, null),

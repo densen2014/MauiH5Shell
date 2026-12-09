@@ -14,6 +14,7 @@ public partial class BlePrinterPage : ContentPage
     private CancellationTokenSource? operation = null;
     private readonly TaskCompletionSource<NetworkPrintOutcome> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Func<bool>? maySubmit;
+    private readonly byte[]? structuredBytes;
     private bool sent = false;
     private bool uncertain = false;
     private bool closing;
@@ -24,10 +25,11 @@ public partial class BlePrinterPage : ContentPage
 
     internal Task<NetworkPrintOutcome> Result => completion.Task;
 
-    public BlePrinterPage(string? receipt = null, Func<bool>? maySubmit = null)
+    public BlePrinterPage(string? receipt = null, Func<bool>? maySubmit = null, byte[]? structuredBytes = null)
     {
         InitializeComponent();
         this.maySubmit = maySubmit;
+        this.structuredBytes = structuredBytes;
         if (receipt is not null)
         {
             ReceiptEditor.Text = receipt;
@@ -36,6 +38,11 @@ public partial class BlePrinterPage : ContentPage
         ScanButton.Text = Text("搜索设备", "Buscar dispositivos", "Scan for devices");
         DeviceLabel.Text = Text("设备", "Dispositivo", "Device");
         ReceiptLabel.Text = Text("小票内容（可打印 ASCII）", "Texto del recibo (ASCII imprimible)", "Receipt text (printable ASCII)");
+        if (structuredBytes is not null)
+        {
+            ReceiptLabel.Text = Text("打印内容（含条码、二维码和切纸选项）", "Contenido de impresión y opciones", "Print content and options");
+            ReceiptEditor.IsReadOnly = true;
+        }
         PrintButton.Text = Text("连接并打印小票", "Conectar e imprimir recibo", "Connect and print receipt");
         CloseButton.Text = Text("关闭", "Cerrar", "Close");
 #if !ANDROID
@@ -118,7 +125,7 @@ public partial class BlePrinterPage : ContentPage
         byte[] bytes;
         try
         {
-            bytes = PrintableReceipt.Build(ReceiptEditor.Text);
+            bytes = structuredBytes ?? PrintableReceipt.Build(ReceiptEditor.Text);
         }
         catch (ArgumentException)
         {

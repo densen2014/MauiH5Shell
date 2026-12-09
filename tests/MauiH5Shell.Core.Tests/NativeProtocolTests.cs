@@ -12,7 +12,7 @@ public class NativeProtocolTests
     };
 
     [Fact]
-    public void ParsesFichUpStyleRequest()
+    public void ParsesNativeProtocolRequest()
     {
         var ok = NativeProtocol.TryParse("TTS://Hello%20world?voice=en&requestId=req-1", Allowed, out var request, out var error);
 
@@ -54,7 +54,7 @@ public class NativeProtocolTests
     }
 
     [Fact]
-    public void SerializesFichUpResultShape()
+    public void SerializesNativeResultShape()
     {
         var json = new NativeResult("deviceinfo", "1", true, new { platform = "Android" }, null).ToJson();
         using var document = JsonDocument.Parse(json);

@@ -15,6 +15,9 @@ public partial class MainPage : ContentPage
     private CancellationTokenSource? speechCancellation;
     private bool scanning;
     private bool printerOpen;
+    private bool speaking;
+    private bool reminderOpen;
+    private CancellationTokenSource? toolbarTimer;
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     public MainPage()
@@ -31,45 +34,24 @@ public partial class MainPage : ContentPage
         switch (language)
         {
             case "zh":
-                BackButton.Text = "返回";
                 RefreshButton.Text = "刷新";
-                HomeButton.Text = "首页";
                 SettingsButton.Text = "设置";
                 ScanButton.Text = "扫码";
-                SpeakButton.Text = "朗读";
-                StopSpeechButton.Text = "停止朗读";
-                ReminderButton.Text = "提醒";
-                PrinterButton.Text = "网络打印机";
-                BlePrinterButton.Text = "蓝牙打印机";
                 break;
             case "es":
-                BackButton.Text = "Atrás";
                 RefreshButton.Text = "Actualizar";
-                HomeButton.Text = "Inicio";
                 SettingsButton.Text = "Ajustes";
                 ScanButton.Text = "Escanear";
-                SpeakButton.Text = "Leer";
-                StopSpeechButton.Text = "Detener";
-                ReminderButton.Text = "Recordatorio";
-                PrinterButton.Text = "Impresora de red";
-                BlePrinterButton.Text = "Impresora Bluetooth";
                 break;
             default:
-                BackButton.Text = "Back";
                 RefreshButton.Text = "Refresh";
-                HomeButton.Text = "Home";
                 SettingsButton.Text = "Settings";
                 ScanButton.Text = "Scan";
-                SpeakButton.Text = "Speak";
-                StopSpeechButton.Text = "Stop";
-                ReminderButton.Text = "Reminder";
-                PrinterButton.Text = "Network printer";
-                BlePrinterButton.Text = "Bluetooth printer";
                 break;
         }
 
         var savedUrl = Preferences.Default.Get(HomePreferenceKey, DefaultHomeUrl);
-        if (WebAddress.TryParseHttps(savedUrl, out var savedAddress))
+        if (WebAddress.TryParseWeb(savedUrl, out var savedAddress))
         {
             homeUrl = savedAddress!.AbsoluteUri;
         }
@@ -92,6 +74,7 @@ public partial class MainPage : ContentPage
 
     private void OnRefreshClicked(object? sender, EventArgs e)
     {
+        WakeToolbar();
         Browser.Reload();
     }
 
@@ -102,9 +85,64 @@ public partial class MainPage : ContentPage
 
     private async void OnScanClicked(object? sender, EventArgs e)
     {
+        WakeToolbar();
         try
         {
-            await OpenScannerAsync();
+            var input = await OpenScannerAsync();
+            if (input is null || !input.Value.StartsWith(ScanCommand.Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (!ScanCommand.TryParse(input.Value, out var command, out var address))
+            {
+                await DisplayAlertAsync(
+                    Text("扫码命令无效", "Comando no válido", "Invalid scan command"),
+                    Text("不支持此命令或首页地址无效。", "El comando o la dirección no son válidos.", "The command or home address is invalid."),
+                    "OK");
+                return;
+            }
+            if (command is ScanCommandKind.OpenHome or ScanCommandKind.Refresh)
+            {
+                var action = command == ScanCommandKind.OpenHome
+                    ? Text("打开首页", "Abrir inicio", "Open home")
+                    : Text("刷新当前页面", "Actualizar la página", "Refresh current page");
+                if (await DisplayAlertAsync(
+                    Text("执行扫码命令", "Ejecutar comando", "Run scan command"),
+                    action, Text("继续", "Continuar", "Continue"), Text("取消", "Cancelar", "Cancel")))
+                {
+                    if (command == ScanCommandKind.OpenHome)
+                    {
+                        OnHomeClicked(sender, e);
+                    }
+                    else
+                    {
+                        OnRefreshClicked(sender, e);
+                    }
+                }
+                return;
+            }
+
+            var confirmed = await DisplayAlertAsync(
+                Text("更改首页", "Cambiar inicio", "Change home"),
+                address!.AbsoluteUri + (address.Scheme == Uri.UriSchemeHttp
+                    ? Text("\nHTTP 未加密，内容可能被篡改。", "\nHTTP no está cifrado y puede ser modificado.", "\nHTTP is unencrypted and may be altered.")
+                    : string.Empty),
+                Text("保存", "Guardar", "Save"),
+                Text("取消", "Cancelar", "Cancel"));
+            if (!confirmed)
+            {
+                return;
+            }
+            Preferences.Default.Set(HomePreferenceKey, address.AbsoluteUri);
+            homeUrl = address.AbsoluteUri;
+            invalidSavedHome = false;
+#if ANDROID || IOS || MACCATALYST
+            InvalidateMobileRequests();
+#endif
+#if ANDROID
+            RefreshAndroidBridge();
+#endif
+            Browser.Source = homeUrl;
         }
         catch (Exception exception)
         {
@@ -140,7 +178,11 @@ public partial class MainPage : ContentPage
 
     private async void OnSpeakClicked(object? sender, EventArgs e)
     {
-        SpeakButton.IsEnabled = false;
+        if (speaking)
+        {
+            return;
+        }
+        speaking = true;
         try
         {
             var value = await DisplayPromptAsync(
@@ -165,7 +207,6 @@ public partial class MainPage : ContentPage
 
             using var cancellation = new CancellationTokenSource();
             speechCancellation = cancellation;
-            StopSpeechButton.IsEnabled = true;
             try
             {
                 await TextToSpeech.Default.SpeakAsync(value, cancelToken: cancellation.Token);
@@ -176,7 +217,6 @@ public partial class MainPage : ContentPage
             finally
             {
                 speechCancellation = null;
-                StopSpeechButton.IsEnabled = false;
             }
         }
         catch (Exception exception)
@@ -189,7 +229,7 @@ public partial class MainPage : ContentPage
         }
         finally
         {
-            SpeakButton.IsEnabled = true;
+            speaking = false;
         }
     }
 
@@ -205,7 +245,11 @@ public partial class MainPage : ContentPage
 
     private async void OnReminderClicked(object? sender, EventArgs e)
     {
-        ReminderButton.IsEnabled = false;
+        if (reminderOpen)
+        {
+            return;
+        }
+        reminderOpen = true;
         try
         {
             await Navigation.PushModalAsync(new NavigationPage(new ReminderPage()));
@@ -221,7 +265,7 @@ public partial class MainPage : ContentPage
         }
         finally
         {
-            ReminderButton.IsEnabled = true;
+            reminderOpen = false;
         }
     }
 
@@ -241,24 +285,22 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task<NetworkPrintOutcome> OpenNetworkPrinterAsync(string? receipt, Func<bool>? maySubmit)
+    private async Task<NetworkPrintOutcome> OpenNetworkPrinterAsync(string? receipt, Func<bool>? maySubmit, byte[]? structuredBytes = null)
     {
         if (printerOpen)
         {
             throw new InvalidOperationException("Printer is busy.");
         }
         printerOpen = true;
-        PrinterButton.IsEnabled = false;
         try
         {
-            var page = new NetworkPrinterPage(receipt, maySubmit);
+            var page = new NetworkPrinterPage(receipt, maySubmit, structuredBytes);
             await Navigation.PushModalAsync(new NavigationPage(page));
             return await page.Result;
         }
         finally
         {
             printerOpen = false;
-            PrinterButton.IsEnabled = true;
         }
     }
 
@@ -276,31 +318,107 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task<NetworkPrintOutcome> OpenBlePrinterAsync(string? receipt, Func<bool>? maySubmit)
+    private async Task<NetworkPrintOutcome> OpenBlePrinterAsync(string? receipt, Func<bool>? maySubmit, byte[]? structuredBytes = null)
     {
         if (printerOpen)
         {
             throw new InvalidOperationException("Printer is busy.");
         }
         printerOpen = true;
-        BlePrinterButton.IsEnabled = false;
-        PrinterButton.IsEnabled = false;
         try
         {
-            var page = new BlePrinterPage(receipt, maySubmit);
+            var page = new BlePrinterPage(receipt, maySubmit, structuredBytes);
             await Navigation.PushModalAsync(new NavigationPage(page));
             return await page.Result;
         }
         finally
         {
-            BlePrinterButton.IsEnabled = true;
-            PrinterButton.IsEnabled = true;
             printerOpen = false;
         }
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        WakeToolbar();
+    }
+
+    private void WakeToolbar()
+    {
+        toolbarTimer?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        toolbarTimer = cancellation;
+        FloatingToolbar.Scale = 1;
+        _ = ShrinkToolbarAsync(cancellation);
+    }
+
+    private async Task ShrinkToolbarAsync(CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellation.Token);
+            if (ReferenceEquals(toolbarTimer, cancellation))
+            {
+                FloatingToolbar.Scale = 0.85;
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(toolbarTimer, cancellation))
+            {
+                toolbarTimer = null;
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private async void OnToolbarSettingsClicked(object? sender, EventArgs e)
+    {
+        WakeToolbar();
+        var home = Text("设置首页", "Configurar inicio", "Set home");
+        var back = Text("返回上一页", "Volver", "Go back");
+        var goHome = Text("打开首页", "Abrir inicio", "Open home");
+        var demo = Text("本地演示", "Demostración local", "Local demo");
+        var speak = Text("朗读", "Leer", "Speak");
+        var stop = Text("停止朗读", "Detener voz", "Stop speech");
+        var reminders = Text("提醒", "Recordatorios", "Reminders");
+        var network = Text("网络打印", "Impresora de red", "Network printer");
+        var bluetooth = Text("蓝牙打印", "Impresora Bluetooth", "Bluetooth printer");
+        var selection = await DisplayActionSheetAsync(
+            Text("设置与工具", "Ajustes y herramientas", "Settings and tools"),
+            Text("取消", "Cancelar", "Cancel"), null,
+            home, back, goHome, demo, speak, stop, reminders, network, bluetooth);
+        if (selection == home) { OnSettingsClicked(sender, e); }
+        else if (selection == back) { OnBackClicked(sender, e); }
+        else if (selection == goHome) { OnHomeClicked(sender, e); }
+        else if (selection == demo)
+        {
+            try
+            {
+                await Navigation.PushAsync(new DemoPage());
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine(exception);
+                await DisplayAlertAsync(
+                    Text("无法打开演示", "No se puede abrir la demostración", "Cannot open demo"),
+                    Text("请稍后重试。", "Inténtelo de nuevo.", "Please try again."),
+                    "OK");
+            }
+        }
+        else if (selection == speak) { OnSpeakClicked(sender, e); }
+        else if (selection == stop) { OnStopSpeechClicked(sender, e); }
+        else if (selection == reminders) { OnReminderClicked(sender, e); }
+        else if (selection == network) { OnPrinterClicked(sender, e); }
+        else if (selection == bluetooth) { OnBlePrinterClicked(sender, e); }
+    }
+
     protected override void OnDisappearing()
     {
+        toolbarTimer?.Cancel();
         speechCancellation?.Cancel();
 #if WINDOWS
         bridgeSpeechCancellation?.Cancel();
@@ -314,7 +432,7 @@ public partial class MainPage : ContentPage
     {
         var value = await DisplayPromptAsync(
             Text("首页地址", "Dirección de inicio", "Home address"),
-            Text("请输入 HTTPS 地址", "Introduzca una dirección HTTPS", "Enter an HTTPS address"),
+            Text("请输入 HTTP 或 HTTPS 地址", "Introduzca una dirección HTTP o HTTPS", "Enter an HTTP or HTTPS address"),
             Text("保存", "Guardar", "Save"),
             Text("取消", "Cancelar", "Cancel"),
             initialValue: homeUrl,
@@ -324,20 +442,27 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        if (!WebAddress.TryParseHttps(value, out var address))
+        if (!WebAddress.TryParseWeb(value, out var address))
         {
             await DisplayAlertAsync(
                 Text("地址无效", "Dirección no válida", "Invalid address"),
-                Text("请输入不含用户名和密码的 HTTPS 地址。", "Introduzca una dirección HTTPS sin credenciales.", "Enter an HTTPS address without credentials."),
+                Text("请输入不含用户名和密码的 HTTP 或 HTTPS 地址。", "Introduzca una dirección HTTP o HTTPS sin credenciales.", "Enter an HTTP or HTTPS address without credentials."),
                 "OK");
             return;
         }
 
-        homeUrl = address!.AbsoluteUri;
+        if (address!.Scheme == Uri.UriSchemeHttp &&
+            !await DisplayAlertAsync(Text("不安全的连接", "Conexión insegura", "Insecure connection"),
+                Text("HTTP 未加密，内容可能被篡改。仍要使用吗？", "HTTP no está cifrado y puede ser modificado. ¿Continuar?", "HTTP is unencrypted and may be altered. Continue?"),
+                Text("继续", "Continuar", "Continue"), Text("取消", "Cancelar", "Cancel")))
+        {
+            return;
+        }
+        Preferences.Default.Set(HomePreferenceKey, address.AbsoluteUri);
+        homeUrl = address.AbsoluteUri;
 #if ANDROID || IOS || MACCATALYST
         InvalidateMobileRequests();
 #endif
-        Preferences.Default.Set(HomePreferenceKey, homeUrl);
         invalidSavedHome = false;
 #if ANDROID
         RefreshAndroidBridge();
@@ -350,10 +475,10 @@ public partial class MainPage : ContentPage
 #if ANDROID || IOS || MACCATALYST
         InvalidateMobileRequests();
 #endif
-        if (!WebAddress.TryParseHttps(e.Url, out _))
+        if (!WebAddress.TryParseWeb(e.Url, out _))
         {
             e.Cancel = true;
-            ShowStatus(Text("仅允许打开 HTTPS 页面。", "Solo se permiten páginas HTTPS.", "Only HTTPS pages can be opened."));
+            ShowStatus(Text("仅允许打开 HTTP 或 HTTPS 页面。", "Solo se permiten páginas HTTP o HTTPS.", "Only HTTP or HTTPS pages can be opened."));
             return;
         }
 
@@ -363,7 +488,6 @@ public partial class MainPage : ContentPage
 
     private void OnNavigated(object? sender, WebNavigatedEventArgs e)
     {
-        BackButton.IsEnabled = Browser.CanGoBack;
         if (!string.Equals(pendingUrl, e.Url, StringComparison.Ordinal))
         {
             return;

@@ -375,11 +375,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-/FichUp.Api/Data/attendance-corrections
-/FichUp.Web/Data/attendance-corrections
 /.artifacts
-FichUp.App/FichUp.App-win-x64.zip
-FichUp.App/TuFicha-win-x64.zip
 /.cer
 .github/.DS_Store
 .DS_Store

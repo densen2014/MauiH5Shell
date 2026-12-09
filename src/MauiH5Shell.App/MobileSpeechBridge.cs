@@ -15,7 +15,7 @@ namespace MauiH5Shell.App;
 public partial class MainPage
 {
 #if ANDROID
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "structuredprint" };
     private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "bridgeack" };
     private bool reminderPromptActive;
 #elif IOS
@@ -252,7 +252,7 @@ public partial class MainPage
 
     private async Task SpeakFromMobileBridgeAsync(NativeRequest request, long generation, Action<string> reply, Func<bool> isTrusted)
     {
-        if (!SpeakButton.IsEnabled || speechCancellation is not null || mobileSpeechCancellation is not null)
+        if (speaking || speechCancellation is not null || mobileSpeechCancellation is not null)
         {
             reply(MobileSpeechResult(request, false, "Speech is busy."));
             return;
@@ -260,8 +260,7 @@ public partial class MainPage
 
         using var cancellation = new CancellationTokenSource();
         mobileSpeechCancellation = cancellation;
-        SpeakButton.IsEnabled = false;
-        StopSpeechButton.IsEnabled = true;
+        speaking = true;
         var succeeded = false;
         var error = "Speech failed.";
         try
@@ -294,8 +293,7 @@ public partial class MainPage
         finally
         {
             mobileSpeechCancellation = null;
-            SpeakButton.IsEnabled = true;
-            StopSpeechButton.IsEnabled = false;
+            speaking = false;
         }
 
         try

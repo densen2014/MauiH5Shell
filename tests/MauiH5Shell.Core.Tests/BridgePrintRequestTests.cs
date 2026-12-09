@@ -44,4 +44,19 @@ public class BridgePrintRequestTests
         Assert.True(NativeProtocol.TryParse($"printble://ORDER?requestId=1&session={Session}&device=123", Protocols, out request, out _));
         Assert.False(BridgePrintRequest.IsValid(request!));
     }
+
+    [Theory]
+    [InlineData("print")]
+    [InlineData("printble")]
+    public void AllowsOnlyValidatedStructuredJobs(string protocol)
+    {
+        var payload = Uri.EscapeDataString("""{"text":"TEST","barcode":"123","qr":"ABC","cut":true}""");
+        Assert.True(NativeProtocol.TryParse($"{protocol}://{payload}?requestId=1&session={Session}&format=structured-v1", Protocols, out var request, out _));
+        Assert.True(BridgePrintRequest.IsValid(request!));
+        Assert.True(NativeProtocol.TryParse($"{protocol}://{payload}?requestId=1&session={Session}&format=raw", Protocols, out request, out _));
+        Assert.False(BridgePrintRequest.IsValid(request!));
+        var invalid = Uri.EscapeDataString("""{"text":"TEST","raw":"1B40"}""");
+        Assert.True(NativeProtocol.TryParse($"{protocol}://{invalid}?requestId=1&session={Session}&format=structured-v1", Protocols, out request, out _));
+        Assert.False(BridgePrintRequest.IsValid(request!));
+    }
 }

@@ -1,6 +1,6 @@
 # 第 10 篇：认识 ESC/POS 和小票打印
 
-网页画面不能直接等同于打印机的数据。JovenUno 的打印实现将生成的指令或字节交给网络、蓝牙及厂商打印路径。我们先把**构造指令**独立出来，后面再连接传输层。
+上一章完成了一次性本地提醒。接下来进入打印：网页画面不能直接等同于打印机的数据。我们先把**构造指令**独立出来，后面再连接网络和蓝牙传输层。
 
 ## 1. 一张票是一串字节
 
@@ -31,7 +31,7 @@ if (text.Any(character => character < ' ' || character > '~'))
 }
 ```
 
-这不是完整 ESC/POS 实现，也不能直接打印中文。JovenUno 的不同打印路径会使用 GB2312 或 GB18030；实际使用必须结合打印机字库和代码页，或者增加位图渲染及图像命令。不要仅把 `Encoding.UTF8` 换进去就声称中文可打印。
+这不是完整 ESC/POS 实现，也不能直接打印中文。实际使用必须结合打印机字库和代码页，或者增加位图渲染及图像命令。不要仅把 `Encoding.UTF8` 换进去就声称中文可打印。
 
 ## 3. 打印二维码
 
@@ -186,6 +186,24 @@ public sealed class EscPosReceipt
     public EscPosReceipt Feed(byte lines)
     {
         Append([0x1b, 0x64, lines]);
+        return this;
+    }
+
+    public EscPosReceipt Barcode128(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.Length is < 1 or > 120 || value.Any(character => character < ' ' || character > '~'))
+        {
+            throw new ArgumentException("Code 128 requires 1 to 120 printable ASCII characters.", nameof(value));
+        }
+
+        var data = Encoding.ASCII.GetBytes("{B" + value.Replace("{", "{{"));
+        if (data.Length > 255 || data.Length + 4 > MaximumBytes - bytes.Count)
+        {
+            throw new InvalidOperationException("Barcode exceeds the maximum size.");
+        }
+        bytes.AddRange([0x1d, 0x6b, 0x49, (byte)data.Length]);
+        bytes.AddRange(data);
         return this;
     }
 

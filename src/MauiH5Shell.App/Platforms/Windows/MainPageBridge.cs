@@ -14,7 +14,7 @@ public partial class MainPage
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
     private readonly BridgeChallengeStore bridgeChallenges = new();
-    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print" };
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "structuredprint" };
     private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack" };
     private long bridgeGeneration;
     private CancellationTokenSource? bridgeSpeechCancellation;
@@ -256,7 +256,7 @@ public partial class MainPage
 
     private async Task SpeakFromBridgeAsync(CoreWebView2 sender, NativeRequest request, long generation)
     {
-        if (!SpeakButton.IsEnabled || speechCancellation is not null || bridgeSpeechCancellation is not null)
+        if (speaking || speechCancellation is not null || bridgeSpeechCancellation is not null)
         {
             SendSpeechResult(sender, request, false, "Speech is busy.");
             return;
@@ -264,8 +264,7 @@ public partial class MainPage
 
         using var cancellation = new CancellationTokenSource();
         bridgeSpeechCancellation = cancellation;
-        SpeakButton.IsEnabled = false;
-        StopSpeechButton.IsEnabled = true;
+        speaking = true;
         var succeeded = false;
         var error = "Speech failed.";
         try
@@ -298,8 +297,7 @@ public partial class MainPage
         finally
         {
             bridgeSpeechCancellation = null;
-            SpeakButton.IsEnabled = true;
-            StopSpeechButton.IsEnabled = false;
+            speaking = false;
         }
 
         if (bridgeGeneration == generation && ReferenceEquals(sender, bridgeCore) &&

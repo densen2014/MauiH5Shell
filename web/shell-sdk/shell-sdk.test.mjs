@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { ShellClient } from "./shell-sdk.mjs";
 
 class FakeChannel {
@@ -11,6 +11,95 @@ class FakeChannel {
   postMessage(message) { this.messages.push(message); }
   respond(data) { for (const listener of this.listeners) listener({ data }); }
 }
+
+test("demo index links every demo page and pages share the theme", async () => {
+  const demo = new URL("../demo/", import.meta.url);
+  const index = await readFile(new URL("index.html", demo), "utf8");
+  const pages = (await readdir(demo)).filter(name => name.endsWith(".html") && name !== "index.html");
+  assert.ok(pages.length > 0);
+  for (const page of pages) {
+    assert.ok(index.includes(`"${page}"`), `${page} missing from demo index`);
+    const html = await readFile(new URL(page, demo), "utf8");
+    assert.ok(html.includes('href="demo.css"'), `${page} missing shared styles`);
+    assert.ok(html.includes('src="demo-theme.mjs"'), `${page} missing shared theme`);
+    if (page === "pos.html") {
+      assert.ok(html.includes('src="pos.mjs"'), `${page} missing sales module`);
+      assert.ok((await readFile(new URL("pos.mjs", demo), "utf8")).includes("../shell-sdk/shell-sdk.mjs"));
+    } else {
+      assert.ok(html.includes("../shell-sdk/shell-sdk.mjs"), `${page} missing SDK`);
+    }
+  }
+});
+
+test("packaged demo entry navigates to the demo directory before resolving links", async () => {
+  const entry = await readFile(new URL("../../src/MauiH5Shell.App/Resources/Raw/wwwroot/index.html", import.meta.url), "utf8");
+  assert.match(entry, /http-equiv="refresh" content="0; url=demo\/index\.html"/);
+  const index = new URL("demo/index.html", "https://local.example/");
+  assert.equal(new URL("pos.html", index).pathname, "/demo/pos.html");
+  assert.equal(new URL("../shell-sdk/shell-sdk.mjs", new URL("pos.html", index)).pathname, "/shell-sdk/shell-sdk.mjs");
+});
+
+test("supports cryptographic IDs when randomUUID is unavailable", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: { getRandomValues(bytes) { bytes.fill(42); return bytes; } }
+  });
+  try {
+    const channel = new FakeChannel();
+    const client = new ShellClient({ channel });
+    const pending = client.call("scan");
+    const request = new URL(channel.messages[0]);
+    assert.match(request.searchParams.get("requestId"), /^[a-f0-9]{32}$/);
+    assert.match(request.searchParams.get("session"), /^[a-f0-9]{32}$/);
+    channel.respond({ protocol: "scan", requestId: request.searchParams.get("requestId"),
+      session: request.searchParams.get("session"), ok: true, data: "ok", error: null });
+    assert.equal(await pending, "ok");
+    client.dispose();
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "crypto", descriptor);
+    else delete globalThis.crypto;
+  }
+});
+
+test("dispatches the neutral native result event", async () => {
+  const previousWindow = globalThis.window;
+  const previousCustomEvent = globalThis.CustomEvent;
+  const events = [];
+  globalThis.window = { dispatchEvent: event => events.push(event) };
+  globalThis.CustomEvent = class { constructor(type, options) { this.type = type; this.detail = options.detail; } };
+  try {
+    const channel = new FakeChannel();
+    const client = new ShellClient({ channel, createId: () => "event" });
+    const pending = client.call("deviceinfo");
+    channel.respond({ protocol: "deviceinfo", requestId: "event", ok: true, data: { platform: "Android" }, error: null });
+    await pending;
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, "mauih5shell:native-result");
+    assert.equal(events[0].detail.requestId, "event");
+    client.dispose();
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousCustomEvent === undefined) delete globalThis.CustomEvent;
+    else globalThis.CustomEvent = previousCustomEvent;
+  }
+});
+
+test("transmits a structured receipt without converting it to raw printer commands", async () => {
+  const channel = new FakeChannel();
+  const client = new ShellClient({ channel, createId: () => "receipt" });
+  const job = { text: "SALE\nTOTAL 5.00", barcode: "A{B", qr: "ORDER", cut: true };
+  const pending = client.call("print", { payload: JSON.stringify(job), parameters: { format: "structured-v1" } });
+  const message = channel.messages[0];
+  const queryStart = message.indexOf("?");
+  assert.deepEqual(JSON.parse(decodeURIComponent(message.slice("print://".length, queryStart))), job);
+  const query = new URLSearchParams(message.slice(queryStart + 1));
+  assert.equal(query.get("format"), "structured-v1");
+  channel.respond({ protocol: "print", requestId: "receipt", session: query.get("session"), ok: true, data: { sent: true }, error: null });
+  assert.deepEqual(await pending, { sent: true });
+  client.dispose();
+});
 
 test("matches concurrent out-of-order results and ignores duplicates", async () => {
   const channel = new FakeChannel();

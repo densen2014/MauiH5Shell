@@ -1,3 +1,8 @@
+function randomId() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
+
 export class NativeBridgeError extends Error {
   constructor(code, message) {
     super(message);
@@ -7,7 +12,7 @@ export class NativeBridgeError extends Error {
 }
 
 export class ShellClient {
-  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell ?? globalThis.window?.webkit?.messageHandlers?.MauiH5Shell, timeoutMs = 15000, createId = () => globalThis.crypto.randomUUID() } = {}) {
+  constructor({ channel = globalThis.window?.chrome?.webview ?? globalThis.window?.MauiH5Shell ?? globalThis.window?.webkit?.messageHandlers?.MauiH5Shell, timeoutMs = 15000, createId = randomId } = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
       throw new RangeError("timeoutMs must be positive.");
     }
@@ -58,7 +63,7 @@ export class ShellClient {
     let session = null;
     if (["tts", "scan", "reminder", "print", "printble"].includes(protocol)) {
       try {
-        session = globalThis.crypto.randomUUID().replaceAll("-", "");
+        session = randomId();
       } catch {
         return Promise.reject(new NativeBridgeError("unavailable", "Cannot create a document session."));
       }
@@ -143,7 +148,7 @@ export class ShellClient {
       return;
     }
     if (globalThis.window && typeof globalThis.CustomEvent === "function") {
-      globalThis.window.dispatchEvent(new CustomEvent("fichup:native-result", { detail: result }));
+      globalThis.window.dispatchEvent(new CustomEvent("mauih5shell:native-result", { detail: result }));
     }
     if (!pending || pending.protocol !== result.protocol) {
       return;

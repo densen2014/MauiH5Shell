@@ -1,6 +1,6 @@
 # 第 16 篇：扫码枪与厂商设备扩展
 
-工厂里既有相机，也有模拟键盘输入的扫码枪、Android PDA 广播扫码器和带专用 SDK 的打印机。通用壳不可能假设所有设备都使用同一种协议。
+上一章梳理了应用发布准备。回到工厂现场，既有相机，也有模拟键盘输入的扫码枪、Android PDA 广播扫码器和带专用 SDK 的打印机。通用壳不可能假设所有设备都使用同一种协议。
 
 本章先做一个可以运行的扩展：扫码页面增加键盘输入框。扫码枪向焦点输入文本并发送回车后，页面按普通输入处理；手工键盘同样可以使用。它不会因为输入很快就断言来源一定是扫码枪。
 
@@ -74,13 +74,40 @@ private void OnKeyboardInputCompleted(object? sender, EventArgs e)
 }
 ```
 
-相机和输入框都调用同一处理方法。页面使用 `Interlocked.Exchange` 只接受一个结果，避免相机检测和键盘回车几乎同时发生时重复处理；结果由原生页面展示，并可通过第七篇的安全桥接返回发起扫码的网页，不会自动跳转或执行命令。
+相机和输入框都调用同一处理方法。页面使用 `Interlocked.Exchange` 只接受一个结果，避免相机检测和键盘回车几乎同时发生时重复处理；结果由原生页面展示，并可通过第七篇的安全桥接返回发起扫码的网页。网页发起的扫码不会执行命令；主页工具栏发起的扫码还会识别下面介绍的配置命令，并要求用户确认。
 
 `SubmitInput` 的完整代码、关闭流程和相机权限处理已在 [第 7 篇](07-barcode-scanning.md)展示；实际工程中的代码位于 [BarcodeScannerPage.xaml.cs](../../src/MauiH5Shell.App/BarcodeScannerPage.xaml.cs)。上面的两个事件需要与该完整页面配合，不能单独作为完整页面运行。
 
 配置扫码枪发送回车并把焦点放在输入框；部分设备的前后缀和结束符可配置，需根据现场设备调整。没有回车的扫码枪不能假设一定触发 `Completed`。
 
-## 3. 厂商设备的下一步
+## 3. 扫码设置首页
+
+在原生主页点击扫码，扫描下列格式的二维码即可提出修改首页的请求：
+
+```text
+mauih5shell://set-home?url=https%3A%2F%2Fexample.com%2F
+```
+
+使用 JavaScript 生成实际内容时，要对地址单独编码：
+
+```javascript
+const home = "https://example.com/app?mode=demo";
+const qrText = `mauih5shell://set-home?url=${encodeURIComponent(home)}`;
+console.log(qrText);
+```
+
+应用检查命令、参数和 HTTP/HTTPS 地址，再展示目标地址并等待用户确认；HTTP 地址会额外提示明文风险，取消不会更改首页。未知命令和无效地址会提示错误。普通条码仍按原来的方式展示；网页发起的扫码只返回结果，不会自行执行配置命令。命令解析见 [ScanCommand.cs](../../src/MauiH5Shell.Core/Scanning/ScanCommand.cs)，调用和确认见 [MainPage.xaml.cs](../../src/MauiH5Shell.App/MainPage.xaml.cs)。
+
+同一白名单还支持两个无需参数的导航命令，都会先请求确认：
+
+```text
+mauih5shell://open-home
+mauih5shell://refresh
+```
+
+第一个打开已保存的首页，第二个刷新当前页面。命令不允许额外参数或路径；扩展其他功能时要显式添加命令与参数校验，而不是执行任意扫码内容。
+
+## 4. 厂商设备的下一步
 
 | 入口 | 接入方式 | 需要注意 |
 |---|---|---|
@@ -90,7 +117,7 @@ private void OnKeyboardInputCompleted(object? sender, EventArgs e)
 
 这些适配器目前**没有实现**。适配器不应把广播字符串自动作为换站或原生命令；可先转换为 `ScanInput`，再由业务层决定如何处理。引入 SDK 前还需检查许可、Android App Bundle、.NET 11 兼容性，以及没有该设备时应用能否正常启动。
 
-## 4. 测试与总结
+## 5. 测试与总结
 
 核心测试覆盖空值、长度、来源和原始文本保留；在设备上还要验证扫码枪焦点、结束符、普通输入、并发相机识别和断连。不同型号的结果应分别记录，不把一台设备的行为推广到整个系列。
 

@@ -1,6 +1,6 @@
 # 第 11 篇：连接网络打印机
 
-上一篇得到 ESC/POS 字节，这一篇把测试小票交给 TCP 网络连接。JovenUno 有网络打印路径；FichUp 的 `print://` 则是调用本地 HTTP(S) API，两者并不是同一种协议。
+上一篇得到 ESC/POS 字节，这一篇把测试小票交给 TCP 网络连接。这里发送的是打印机 TCP 数据，不是向本地 HTTP API 发请求。
 
 本章在 Windows 和 Android 原生界面开放文本小票打印，也允许网页提交小票内容；打印目标仍由用户在原生页面输入和确认，网页不能指定地址或端口。
 
@@ -169,13 +169,13 @@ if (capabilities.features.includes("print")) {
 }
 ```
 
-完整演示见 `web/demo/print.html`。原生端验证会话、正文和参数后打开网络打印页，用户可以检查和修改内容、输入本地 IPv4 地址及端口并确认发送；不接受网页提供的地址或 ESC/POS 原始字节。网页导航后，尚未发送的请求失效；发送已经开始时不能保证撤销。一个网页请求成功发送后关闭页面，不自动重复打印。
+完整演示见 `web/demo/print.html`。原生端验证会话、正文和参数后打开网络打印页，用户可以检查内容、输入本地 IPv4 地址及端口并确认发送；普通文本可修改，结构化小票则只读，以确保确认内容与发送字节一致。不接受网页提供的地址或 ESC/POS 原始字节。网页导航后，尚未发送的请求失效；发送已经开始时不能保证撤销。一个网页请求成功发送后关闭页面，不自动重复打印。
 
 返回 `sent: true` 表示数据已交给网络连接，不表示已出纸。关闭页面而未发送返回取消；发送发生异常后，结果可能不确定，应先检查打印机再决定是否重试。超时也不能证明没有发送。
 
 ### 校验网页请求
 
-网络打印和下一篇的 BLE 打印共用 `BridgePrintRequest.cs`。它只接受请求标识和会话参数，并复用本章的文本规则；由平台桥负责检查来源并完成一次性挑战，校验类本身并不替代这些步骤。
+网络打印和下一篇的 BLE 打印共用 `BridgePrintRequest.cs`。除了原来的文本格式，也可通过 `format=structured-v1` 使用受限结构化小票；原生端根据 [StructuredReceipt.cs](../../src/MauiH5Shell.Core/Printing/StructuredReceipt.cs) 生成命令，不接受网页直接提交原始字节。由平台桥负责检查来源并完成一次性挑战，校验类本身并不替代这些步骤。
 
 ```csharp
 using MauiH5Shell.Core.Bridge;
@@ -190,14 +190,26 @@ public static class BridgePrintRequest
         if (!request.Parameters.TryGetValue("session", out var session) ||
             !Guid.TryParseExact(session, "N", out _) ||
             !request.Parameters.Keys.All(key => key.Equals("requestId", StringComparison.OrdinalIgnoreCase) ||
-                key.Equals("session", StringComparison.OrdinalIgnoreCase)))
+                key.Equals("session", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("format", StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
 
         try
         {
-            PrintableReceipt.Build(request.Payload);
+            if (request.Parameters.TryGetValue("format", out var format))
+            {
+                if (format != "structured-v1")
+                {
+                    return false;
+                }
+                StructuredReceipt.Build(request.Payload);
+            }
+            else
+            {
+                PrintableReceipt.Build(request.Payload);
+            }
             return true;
         }
         catch (ArgumentException)
@@ -215,6 +227,7 @@ public static class BridgePrintRequest
 ```csharp
 using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
+using MauiH5Shell.Core.Printing;
 
 namespace MauiH5Shell.App;
 
@@ -228,9 +241,11 @@ public partial class MainPage
         }
         try
         {
+            var structured = request.Parameters.TryGetValue("format", out var format) && format == "structured-v1";
+            var bytes = structured ? StructuredReceipt.Build(request.Payload) : null;
             var outcome = request.Protocol == "printble"
-                ? await OpenBlePrinterAsync(request.Payload, maySubmit)
-                : await OpenNetworkPrinterAsync(request.Payload, maySubmit);
+                ? await OpenBlePrinterAsync(request.Payload, maySubmit, bytes)
+                : await OpenNetworkPrinterAsync(request.Payload, maySubmit, bytes);
             return outcome switch
             {
                 NetworkPrintOutcome.Sent => PrintResult(request, true, null),

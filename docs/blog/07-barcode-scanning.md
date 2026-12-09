@@ -1,6 +1,6 @@
 # 第 7 篇：从原生页面开始扫码
 
-扫描商品条码或二维码，是工厂里最常见的设备操作之一。FichUp 使用 `BarcodeScanning.Native.Maui` 打开原生相机页。本篇先把同一个插件接到独立的原生页面，再通过与网页文档会话绑定的消息通道回传结果。
+上一章我们让网页获得设备信息。现在来接入相机：扫描商品条码或二维码，是工厂里最常见的设备操作之一。本篇使用 `BarcodeScanning.Native.Maui` 打开独立的原生相机页，再通过与网页文档会话绑定的消息通道回传结果。
 
 ## 1. 添加扫码插件
 
@@ -307,7 +307,7 @@ if (result is not null)
 
 ## 5. 从网页调用
 
-使用第十三篇的 SDK，并在同源 HTTPS 页面调用：
+使用第十三篇的 SDK，并在与已配置首页同源的页面调用。建议使用 HTTPS；HTTP 有明文传输及内容被篡改的风险：
 
 ```javascript
 const capabilities = await client.call("getapis");

@@ -22,3 +22,5 @@ jobs:
         run: dotnet test .\tests\MauiH5Shell.Core.Tests\MauiH5Shell.Core.Tests.csproj
       - name: Test H5 SDK
         run: node --test .\web\shell-sdk\shell-sdk.test.mjs
+      - name: Test demo
+        run: node --test .\web\demo\pos-model.test.mjs .\samples\demo-site\server.test.mjs

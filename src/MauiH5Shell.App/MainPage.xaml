@@ -2,22 +2,17 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MauiH5Shell.App.MainPage">
-    <Grid RowDefinitions="Auto,Auto,*">
-        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
-            <HorizontalStackLayout Padding="12,8" Spacing="8">
-                <Button x:Name="BackButton" Text="Back" Clicked="OnBackClicked" IsEnabled="False" />
+    <Grid RowDefinitions="Auto,*">
+        <Label x:Name="StatusLabel" Margin="12,4" IsVisible="False" />
+        <WebView x:Name="Browser" Grid.Row="1" Navigating="OnNavigating" Navigated="OnNavigated" />
+        <Border x:Name="FloatingToolbar" Grid.Row="1" HorizontalOptions="End" VerticalOptions="End"
+                Margin="12" Padding="6" BackgroundColor="#EEF2F8" Stroke="#CFD8E6"
+                StrokeShape="RoundRectangle 18">
+            <HorizontalStackLayout Spacing="4">
                 <Button x:Name="RefreshButton" Text="Refresh" Clicked="OnRefreshClicked" />
-                <Button x:Name="HomeButton" Text="Home" Clicked="OnHomeClicked" />
-                <Button x:Name="SettingsButton" Text="Settings" Clicked="OnSettingsClicked" />
+                <Button x:Name="SettingsButton" Text="Settings" Clicked="OnToolbarSettingsClicked" />
                 <Button x:Name="ScanButton" Text="Scan" Clicked="OnScanClicked" />
-                <Button x:Name="SpeakButton" Text="Speak" Clicked="OnSpeakClicked" />
-                <Button x:Name="StopSpeechButton" Text="Stop" Clicked="OnStopSpeechClicked" IsEnabled="False" />
-                <Button x:Name="ReminderButton" Text="Reminder" Clicked="OnReminderClicked" />
-                <Button x:Name="PrinterButton" Text="Network printer" Clicked="OnPrinterClicked" />
-                <Button x:Name="BlePrinterButton" Text="Bluetooth printer" Clicked="OnBlePrinterClicked" />
             </HorizontalStackLayout>
-        </ScrollView>
-        <Label x:Name="StatusLabel" Grid.Row="1" Margin="12,0,12,8" IsVisible="False" />
-        <WebView x:Name="Browser" Grid.Row="2" Navigating="OnNavigating" Navigated="OnNavigated" />
+        </Border>
     </Grid>
 </ContentPage>

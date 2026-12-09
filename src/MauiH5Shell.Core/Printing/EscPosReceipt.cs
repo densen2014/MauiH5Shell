@@ -58,6 +58,24 @@ public sealed class EscPosReceipt
         return this;
     }
 
+    public EscPosReceipt Barcode128(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.Length is < 1 or > 120 || value.Any(character => character < ' ' || character > '~'))
+        {
+            throw new ArgumentException("Code 128 requires 1 to 120 printable ASCII characters.", nameof(value));
+        }
+
+        var data = Encoding.ASCII.GetBytes("{B" + value.Replace("{", "{{"));
+        if (data.Length > 255 || data.Length + 4 > MaximumBytes - bytes.Count)
+        {
+            throw new InvalidOperationException("Barcode exceeds the maximum size.");
+        }
+        bytes.AddRange([0x1d, 0x6b, 0x49, (byte)data.Length]);
+        bytes.AddRange(data);
+        return this;
+    }
+
     public EscPosReceipt QrCode(ReadOnlySpan<byte> payload, byte moduleSize = 4, QrErrorCorrection correction = QrErrorCorrection.Medium)
     {
         if (payload.IsEmpty || payload.Length > MaximumQrBytes)
