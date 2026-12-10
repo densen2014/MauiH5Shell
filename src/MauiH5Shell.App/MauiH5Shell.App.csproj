@@ -45,11 +45,11 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\Brand\fox.svg" Color="#102A43" Condition="'$(AppVariant)' == 'Store'" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\Brand\robot_hub.svg" Color="#102A43" Condition="'$(AppVariant)' == 'Store'" />
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#102A43" Condition="'$(AppVariant)' == 'Course'" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Brand\fox.svg" Color="#102A43" BaseSize="128,128" Condition="'$(AppVariant)' == 'Store'" />
+		<MauiSplashScreen Include="Resources\Brand\robot_hub.svg" Color="#102A43" BaseSize="128,128" Condition="'$(AppVariant)' == 'Store'" />
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#102A43" BaseSize="128,128" Condition="'$(AppVariant)' == 'Course'" />
 
 		<!-- Images -->
