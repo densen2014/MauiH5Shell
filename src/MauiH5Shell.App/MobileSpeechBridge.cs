@@ -1,4 +1,4 @@
-#if ANDROID || IOS || MACCATALYST
+﻿#if ANDROID || IOS || MACCATALYST
 using System.Text.Json;
 using MauiH5Shell.Core.Bridge;
 using MauiH5Shell.Core.Scanning;
@@ -15,16 +15,16 @@ namespace MauiH5Shell.App;
 public partial class MainPage
 {
 #if ANDROID
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "structuredprint" };
-    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "bridgeack" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "structuredprint", "toolbar" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "print", "printble", "bridgeack", "toolbar" };
     private bool reminderPromptActive;
 #elif IOS
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder" };
-    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "bridgeack" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "toolbar" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "reminder", "bridgeack", "toolbar" };
     private bool reminderPromptActive;
 #else
-    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan" };
-    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack" };
+    private static readonly IReadOnlySet<string> MobileFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "toolbar" };
+    private static readonly IReadOnlySet<string> MobileProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "bridgeack", "toolbar" };
 #endif
     private readonly BridgeChallengeStore mobileChallenges = new();
     private long mobileGeneration;

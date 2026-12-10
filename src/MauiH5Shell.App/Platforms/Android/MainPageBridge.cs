@@ -101,7 +101,14 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol is "tts" or "scan" or "reminder" or "print" or "printble" or "bridgeack")
+            if (request!.Protocol == "toolbar")
+            {
+                var generation = owner.mobileGeneration;
+                _ = owner.HandleToolbarRequestAsync(request, replyProxy.PostMessage,
+                    () => generation == owner.mobileGeneration && IsCurrent());
+                return;
+            }
+            if (request.Protocol is "tts" or "scan" or "reminder" or "print" or "printble" or "bridgeack")
             {
                 owner.HandleMobileOperation(request, replyProxy.PostMessage, IsCurrent);
                 return;

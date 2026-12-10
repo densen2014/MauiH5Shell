@@ -14,8 +14,8 @@ public partial class MainPage
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
     private readonly BridgeChallengeStore bridgeChallenges = new();
-    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "structuredprint" };
-    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack" };
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "structuredprint", "toolbar" };
+    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack", "toolbar" };
     private long bridgeGeneration;
     private ulong? demoNavigationInProgress;
     private readonly List<(NativeRequest Request, string Source)> pendingDemoCapabilities = [];
@@ -172,7 +172,14 @@ public partial class MainPage
             return;
         }
 
-        if (request!.Protocol is "tts" or "scan" or "print")
+        if (request!.Protocol == "toolbar")
+        {
+            var generation = bridgeGeneration;
+            _ = HandleToolbarRequestAsync(request, sender.PostWebMessageAsJson,
+                () => bridgeGeneration == generation && CanReceiveWindowsBridge(args.Source));
+            return;
+        }
+        if (request.Protocol is "tts" or "scan" or "print")
         {
             StartOperationChallenge(sender, request);
             return;

@@ -23,6 +23,7 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
+        InitializeToolbar();
 #if WINDOWS
         HomeDemoBrowser.WebViewInitializing += ConfigureDemoWebView;
         InitializeWindowsBridge();
@@ -35,24 +36,22 @@ public partial class MainPage : ContentPage
         switch (language)
         {
             case "zh":
-                ToolbarButton.Text = "工具";
                 RefreshButton.Text = "刷新";
                 SettingsButton.Text = "设置";
                 ScanButton.Text = "扫码";
                 break;
             case "es":
-                ToolbarButton.Text = "Herramientas";
                 RefreshButton.Text = "Actualizar";
                 SettingsButton.Text = "Ajustes";
                 ScanButton.Text = "Escanear";
                 break;
             default:
-                ToolbarButton.Text = "Tools";
                 RefreshButton.Text = "Refresh";
                 SettingsButton.Text = "Settings";
                 ScanButton.Text = "Scan";
                 break;
         }
+        SemanticProperties.SetDescription(ToolbarHandle, Text("点击展开或拖动工具栏", "Toque para abrir o arrastre la barra", "Tap to open or drag the toolbar"));
 
         var savedUrl = Preferences.Default.Get(HomePreferenceKey, string.Empty);
         if (WebAddress.TryParsePage(savedUrl, out var savedAddress))
@@ -479,22 +478,29 @@ public partial class MainPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        FloatingToolbar.IsVisible = false;
-        ToolbarButton.IsVisible = true;
-    }
-
-    private void OnExpandToolbarClicked(object? sender, EventArgs e)
-    {
-        WakeToolbar();
+        CollapseToolbar();
     }
 
     private void WakeToolbar()
     {
+        ToolbarActions.IsVisible = true;
+        FloatingToolbar.Opacity = 1;
+        ScheduleToolbarCollapse();
+    }
+
+    private void CollapseToolbar()
+    {
+        toolbarTimer?.Cancel();
+        ToolbarActions.IsVisible = false;
+        FloatingToolbar.Opacity = toolbarAppearance.IdleOpacity;
+        PositionToolbar();
+    }
+
+    private void ScheduleToolbarCollapse()
+    {
         toolbarTimer?.Cancel();
         var cancellation = new CancellationTokenSource();
         toolbarTimer = cancellation;
-        ToolbarButton.IsVisible = false;
-        FloatingToolbar.IsVisible = true;
         _ = CollapseToolbarAsync(cancellation);
     }
 
@@ -502,11 +508,10 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), cancellation.Token);
-            if (ReferenceEquals(toolbarTimer, cancellation))
+            await Task.Delay(toolbarAppearance.CollapseDelayMs, cancellation.Token);
+            if (ReferenceEquals(toolbarTimer, cancellation) && !draggingToolbar)
             {
-                FloatingToolbar.IsVisible = false;
-                ToolbarButton.IsVisible = true;
+                CollapseToolbar();
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

@@ -57,7 +57,15 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol is "tts" or "scan" or "reminder" or "bridgeack")
+            if (request!.Protocol == "toolbar")
+            {
+                var generation = owner.mobileGeneration;
+                _ = owner.HandleToolbarRequestAsync(request,
+                    json => replyHandler(new NSString(json), null!),
+                    () => generation == owner.mobileGeneration && IsCurrent());
+                return;
+            }
+            if (request.Protocol is "tts" or "scan" or "reminder" or "bridgeack")
             {
                 owner.HandleMobileOperation(request,
                     json => replyHandler(new NSString(json), null!),

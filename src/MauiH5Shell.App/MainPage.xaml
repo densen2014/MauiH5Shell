@@ -5,19 +5,29 @@
              Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="Auto,*">
         <Label x:Name="StatusLabel" Margin="12,4" IsVisible="False" />
-        <WebView x:Name="Browser" Grid.Row="1" Navigating="OnNavigating" Navigated="OnNavigated" />
-        <HybridWebView x:Name="HomeDemoBrowser" Grid.Row="1" HybridRoot="wwwroot"
-                       DefaultFile="index.html" IsVisible="False" />
-        <Border x:Name="FloatingToolbar" Grid.Row="1" HorizontalOptions="End" VerticalOptions="End"
-                Margin="12" Padding="6" BackgroundColor="#EEF2F8" Stroke="#CFD8E6"
-                StrokeShape="RoundRectangle 18" IsVisible="False">
-            <HorizontalStackLayout Spacing="4">
-                <Button x:Name="RefreshButton" Text="Refresh" Clicked="OnRefreshClicked" />
-                <Button x:Name="SettingsButton" Text="Settings" Clicked="OnToolbarSettingsClicked" />
-                <Button x:Name="ScanButton" Text="Scan" Clicked="OnScanClicked" />
-            </HorizontalStackLayout>
-        </Border>
-        <Button x:Name="ToolbarButton" Grid.Row="1" Text="Tools" Clicked="OnExpandToolbarClicked"
-                HorizontalOptions="End" VerticalOptions="End" Margin="12" />
+        <AbsoluteLayout x:Name="ToolbarLayout" Grid.Row="1" SizeChanged="OnToolbarSizeChanged">
+            <WebView x:Name="Browser" Navigating="OnNavigating" Navigated="OnNavigated"
+                     AbsoluteLayout.LayoutFlags="All" AbsoluteLayout.LayoutBounds="0,0,1,1" />
+            <HybridWebView x:Name="HomeDemoBrowser" HybridRoot="wwwroot" DefaultFile="index.html" IsVisible="False"
+                           AbsoluteLayout.LayoutFlags="All" AbsoluteLayout.LayoutBounds="0,0,1,1" />
+            <Border x:Name="FloatingToolbar" Padding="4" Stroke="#FFFFFF" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 14" SizeChanged="OnToolbarSizeChanged"
+                    AbsoluteLayout.LayoutFlags="PositionProportional" AbsoluteLayout.LayoutBounds="1,1,-1,-1">
+                <VerticalStackLayout Spacing="2">
+                    <Label x:Name="ToolbarHandle" Text="⋮⋮" FontSize="22" WidthRequest="44" HeightRequest="44"
+                           HorizontalOptions="Center" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnToolbarHandleTapped" />
+                            <PanGestureRecognizer PanUpdated="OnToolbarPanUpdated" />
+                        </Label.GestureRecognizers>
+                    </Label>
+                    <VerticalStackLayout x:Name="ToolbarActions" Spacing="2" IsVisible="False">
+                        <Button x:Name="RefreshButton" Text="Refresh" Clicked="OnRefreshClicked" />
+                        <Button x:Name="SettingsButton" Text="Settings" Clicked="OnToolbarSettingsClicked" />
+                        <Button x:Name="ScanButton" Text="Scan" Clicked="OnScanClicked" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </AbsoluteLayout>
     </Grid>
 </ContentPage>

@@ -37,6 +37,24 @@ git merge --ff-only origin/course/v2/chapter-02
 - `docs/blog`：系列博客总序及各章正文，见[系列总序](docs/blog/00-foreword.md)。各章介绍现有实现，也说明尚待实现及发布前需要补充的部分。
 - `.github/workflows`：核心库和 H5 SDK 自动化测试；尚未配置应用构建及签名发布。
 
+## 应用外观
+
+应用显示名为 **Maui H5 Shell**。图标和启动屏幕使用深蓝背景与网页窗口标识；MAUI 根据 `src/MauiH5Shell.App/Resources/AppIcon` 和 `Resources/Splash` 中的 SVG 生成各平台资源。修改标识时应同时更新图标前景和启动屏幕，并在目标设备上检查实际显示效果。
+
+首页工具栏可通过把手点击展开或拖动到左右边缘，位置保存在本机；展开后闲置 5 秒收起，收起时半透明。网页可将后台取得的配置传给原生桥：
+
+```javascript
+const capabilities = await client.call("getapis");
+if (capabilities.features.includes("toolbar")) {
+  await client.call("toolbar", { parameters: {
+    background: "#102A43", foreground: "#FFFFFF", idleOpacity: "0.65",
+    buttonWidth: "110", buttonHeight: "44", collapseDelayMs: "5000"
+  }});
+}
+```
+
+颜色必须为 `#RRGGBB`；透明度为 0.3–1，按钮宽度为 88–200、高度为 44–100（设备无关单位），收起延迟为 1000–30000 毫秒。参数均为字符串；遗漏项使用默认值，空参数可恢复默认外观。无效或未知参数返回错误，不修改当前外观；外观仅在当前应用运行期间生效，不会保存到本机。桥不限制网页来源，应只加载可信页面；不允许网页隐藏工具入口。Apple 内置演示尚未接入桥。
+
 ## 构建
 
 项目目标为 .NET 11。`global.json` 选择 .NET 11.0.100 或更新的 .NET 11 功能区段；
