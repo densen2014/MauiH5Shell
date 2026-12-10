@@ -10,7 +10,7 @@
 window.chrome.webview.postMessage("deviceinfo://?requestId=req-1");
 ```
 
-WebView2 的主 WebView `WebMessageReceived` 提供消息文档的 `Source`。原生端只处理主 WebView 的事件，不注册 frame 消息事件；比较消息来源和当前页面的 scheme、域名及端口，且必须与设置的首页同源。Android 和 Apple 使用各自消息通道并检查主框架及来源。
+WebView2 的主 WebView `WebMessageReceived` 提供消息文档的 `Source`。原生端只处理主 WebView 的事件并检查当前页面；Android 和 Apple 检查主框架与活动 WebView。桥接不限制来源，因此恶意页面或存在 XSS 的页面也能调用原生能力，应用只能加载可信内容。
 
 `src/MauiH5Shell.Core/Bridge/TrustedOrigin.cs` 复用 HTTP/HTTPS 地址检查，并比较协议、规范化主机与有效端口：
 
@@ -22,11 +22,11 @@ return WebAddress.TryParseWeb(source, out var sourceUri) &&
     sourceUri.Port == homeUri.Port;
 ```
 
-例如 `https://example.com:443/a` 与 `https://example.com/` 同源，而 `https://example.com:444/` 和 `https://example.com.evil.test/` 不同源。默认首页只是示例；实际使用时在设置中填入自己控制的 HTTPS 网站。
+例如 `https://example.com:443/a` 与 `https://example.com/` 同源，而 `https://example.com:444/` 和 `https://example.com.evil.test/` 不同源。本章保留来源比较工具用于理解来源，但桥接不以首页来源授权。默认首页只是示例；实际使用时应加载自己控制的 HTTPS 网站。
 
 ## 2. 管理导航生命周期
 
-`Platforms/Windows/MainPageBridge.cs` 在 WebView handler 创建后订阅 `CoreWebView2`。主页面导航开始时关闭桥接，只有最新一次导航成功完成且页面同源时才重新开放：
+`Platforms/Windows/MainPageBridge.cs` 在 WebView handler 创建后订阅 `CoreWebView2`。主页面导航开始时关闭桥接，只有最新一次导航成功完成后才重新开放：
 
 ```csharp
 private void OnBridgeNavigationStarting(
@@ -38,11 +38,11 @@ private void OnBridgeNavigationStarting(
 private void OnBridgeNavigationCompleted(
     CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
 {
-    bridgeNavigation.Complete(args.NavigationId, args.IsSuccess, sender.Source, homeUrl);
+    bridgeNavigation.Complete(args.NavigationId, args.IsSuccess);
 }
 ```
 
-`BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时再次核对来源及当前页面。Windows 中这两项能力同步完成；以后接入异步扫码或打印时，还需在返回前检查导航代次，不能把旧页面的结果发送给新页面。仅检查同源和导航状态也不能证明排队消息属于同源的新旧文档中哪一个；敏感功能还需要绑定到具体文档的会话机制及进一步的平台验证。
+`BridgeNavigationState` 实现并测试这些状态转换：新导航开始关闭通道，旧导航的迟到结果不改变状态。处理消息时检查是否来自当前页面，而不要求与首页同源。异步能力还需在返回前检查导航代次，并绑定文档会话。
 
 ## 3. 注册两项真实能力
 
@@ -78,11 +78,11 @@ window.chrome.webview.postMessage(
 );
 ```
 
-Android 和 Apple 的调用方式可参考完整演示文件。点击演示按钮应看到对应结果；普通浏览器显示不可用提示。不要通过 `file://` 打开演示页：本项目只允许 HTTP/HTTPS 首页，并要求消息同源；HTTP 不加密，生产环境应优先采用 HTTPS。
+Android 和 Apple 的调用方式可参考完整演示文件。普通浏览器没有原生消息通道。本地文件能否加载取决于平台权限及 WebView 限制；HTTP 不加密，生产环境应优先采用 HTTPS。
 
 ## 5. 检查安全边界
 
-核心测试覆盖不同协议、端口、假冒域名和凭据。部署时还需用同源页面、跨域页面、iframe、重定向及导航重叠实际验证。可信站点仍可能存在 XSS，敏感操作不能仅靠同源检查；扫码、通知和打印还需要适当授权、参数校验及用户确认。
+核心测试覆盖不同协议和导航状态。部署时还需用不同来源页面、iframe、重定向及导航重叠实际验证。开放桥接来源会让不可信页面获得原生能力；扫码、通知和打印仍需要适当授权、参数校验及用户确认。
 
 本章只实现低敏感设备信息通道。下一篇开始接入扫码，后续异步能力还需要文档会话保护和用户确认。
 

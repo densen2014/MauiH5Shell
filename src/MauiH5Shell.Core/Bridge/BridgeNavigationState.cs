@@ -1,4 +1,4 @@
-namespace MauiH5Shell.Core.Bridge;
+﻿namespace MauiH5Shell.Core.Bridge;
 
 public sealed class BridgeNavigationState
 {
@@ -13,11 +13,11 @@ public sealed class BridgeNavigationState
         ready = false;
     }
 
-    public void Complete(ulong navigationId, bool succeeded, string? currentPage, string? configuredHome)
+    public void Complete(ulong navigationId, bool succeeded)
     {
         if (hasNavigation && navigationId == currentNavigationId)
         {
-            ready = succeeded && TrustedOrigin.Matches(currentPage, configuredHome);
+            ready = succeeded;
         }
     }
 
@@ -28,10 +28,13 @@ public sealed class BridgeNavigationState
         ready = false;
     }
 
-    public bool CanReceive(string? source, string? currentPage, string? configuredHome)
+    public static bool IsCurrentPage(string? source, string? currentPage)
     {
-        return ready &&
-            TrustedOrigin.Matches(source, configuredHome) &&
-            TrustedOrigin.Matches(currentPage, configuredHome);
+        return !string.IsNullOrEmpty(source) && string.Equals(source, currentPage, StringComparison.Ordinal);
+    }
+
+    public bool CanReceive(string? source, string? currentPage)
+    {
+        return ready && IsCurrentPage(source, currentPage);
     }
 }

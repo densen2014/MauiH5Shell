@@ -1,4 +1,4 @@
-using MauiH5Shell.Core.Bridge;
+﻿using MauiH5Shell.Core.Bridge;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using System.Text.Json;
@@ -84,12 +84,12 @@ public partial class MainPage
 
     private void OnBridgeNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
-        bridgeNavigation.Complete(args.NavigationId, args.IsSuccess, sender.Source, homeUrl);
+        bridgeNavigation.Complete(args.NavigationId, args.IsSuccess);
     }
 
     private void OnBridgeMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        if (!bridgeNavigation.CanReceive(args.Source, sender.Source, homeUrl))
+        if (!bridgeNavigation.CanReceive(args.Source, sender.Source))
         {
             return;
         }

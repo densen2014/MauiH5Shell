@@ -1,4 +1,4 @@
-#if IOS || MACCATALYST
+﻿#if IOS || MACCATALYST
 using Foundation;
 using MauiH5Shell.Core.Bridge;
 using WebKit;
@@ -40,18 +40,10 @@ public partial class MainPage
         [Export("userContentController:didReceiveScriptMessage:replyHandler:")]
         public void DidReceiveScriptMessage(WKUserContentController controller, WKScriptMessage message, Action<NSObject, NSString> replyHandler)
         {
-            var origin = message.FrameInfo.SecurityOrigin;
-            var host = origin.Host;
-            var scheme = origin.Protocol;
-            var port = origin.Port;
             if (!message.FrameInfo.MainFrame || message.WebView != view || owner.appleBridgeController != controller ||
-                !(string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) ||
-                  string.Equals(scheme, "http", StringComparison.OrdinalIgnoreCase)) ||
-                !Uri.TryCreate($"{scheme}://{(host.Contains(':') ? $"[{host}]" : host)}:{(port == 0 ? (scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ? 443 : 80) : port)}/", UriKind.Absolute, out var source) ||
-                !TrustedOrigin.Matches(source.AbsoluteUri, owner.homeUrl) ||
-                !TrustedOrigin.Matches(view.Url?.AbsoluteString, owner.homeUrl))
+                view.Url?.AbsoluteString is null)
             {
-                replyHandler(null!, new NSString("Untrusted native request."));
+                replyHandler(null!, new NSString("Inactive native request."));
                 return;
             }
 

@@ -1,4 +1,4 @@
-using AndroidX.WebKit;
+﻿using AndroidX.WebKit;
 using MauiH5Shell.Core.Bridge;
 
 namespace MauiH5Shell.App;
@@ -20,6 +20,10 @@ public partial class MainPage
         }
 
         androidBridgeView = Browser.Handler?.PlatformView as Android.Webkit.WebView;
+        if (androidBridgeView?.Settings is not null)
+        {
+            androidBridgeView.Settings.AllowFileAccess = true;
+        }
         RefreshAndroidBridge();
         if (androidBridgeView is not null && Browser.Source is null)
         {
@@ -41,8 +45,7 @@ public partial class MainPage
         }
 
         WebViewCompat.RemoveWebMessageListener(androidBridgeView, "MauiH5Shell");
-        var origin = new Uri(homeUrl).GetLeftPart(UriPartial.Authority);
-        WebViewCompat.AddWebMessageListener(androidBridgeView, "MauiH5Shell", new HashSet<string> { origin }, new AndroidMessageListener(this));
+        WebViewCompat.AddWebMessageListener(androidBridgeView, "MauiH5Shell", new HashSet<string> { "*" }, new AndroidMessageListener(this));
     }
 
     private sealed class AndroidMessageListener(MainPage owner) : Java.Lang.Object, WebViewCompat.IWebMessageListener
@@ -55,8 +58,7 @@ public partial class MainPage
                 return;
             }
 
-            if (!isMainFrame || !TrustedOrigin.Matches(sourceOrigin.ToString(), owner.homeUrl) ||
-                !TrustedOrigin.Matches(view.Url, owner.homeUrl))
+            if (!isMainFrame || owner.androidBridgeView != view || view.Url is null)
             {
                 return;
             }
