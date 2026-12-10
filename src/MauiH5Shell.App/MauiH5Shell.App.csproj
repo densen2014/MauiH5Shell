@@ -19,11 +19,15 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 
-		<!-- Display name -->
-		<ApplicationTitle>Maui H5 Shell</ApplicationTitle>
-
-		<!-- App Identifier -->
-		<ApplicationId>com.companyname.mauih5shell.app</ApplicationId>
+		<!-- Store is the default; set AppVariant=Course for the teaching build. -->
+		<AppVariant Condition="'$(AppVariant)' == ''">Store</AppVariant>
+		<ApplicationTitle Condition="'$(AppVariant)' == 'Store'">DensenDock</ApplicationTitle>
+		<ApplicationId Condition="'$(AppVariant)' == 'Store'">es.densen.densendock</ApplicationId>
+		<ApplicationTitle Condition="'$(AppVariant)' == 'Course'">DensenDock Course</ApplicationTitle>
+		<ApplicationId Condition="'$(AppVariant)' == 'Course'">es.densen.densendock.course</ApplicationId>
+		<DefineConstants Condition="'$(AppVariant)' == 'Course'">$(DefineConstants);DENSENDOCK_COURSE</DefineConstants>
+		<IntermediateOutputPath>obj\$(Configuration)\$(AppVariant)\</IntermediateOutputPath>
+		<OutputPath>bin\$(Configuration)\$(AppVariant)\</OutputPath>
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
@@ -41,10 +45,12 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#102A43" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\Brand\fox.svg" Color="#102A43" Condition="'$(AppVariant)' == 'Store'" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#102A43" Condition="'$(AppVariant)' == 'Course'" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#102A43" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Brand\fox.svg" Color="#102A43" BaseSize="128,128" Condition="'$(AppVariant)' == 'Store'" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#102A43" BaseSize="128,128" Condition="'$(AppVariant)' == 'Course'" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
@@ -73,5 +79,9 @@
 	<ItemGroup>
 	  <ProjectReference Include="..\MauiH5Shell.Core\MauiH5Shell.Core.csproj" />
 	</ItemGroup>
+
+	<Target Name="ValidateAppVariant" BeforeTargets="PrepareForBuild">
+		<Error Condition="'$(AppVariant)' != 'Store' and '$(AppVariant)' != 'Course'" Text="AppVariant must be Store or Course." />
+	</Target>
 
 </Project>

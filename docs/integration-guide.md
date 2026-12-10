@@ -1,11 +1,30 @@
-# Maui H5 Shell 功能与网页对接指南
+# DensenDock 功能与网页对接指南
 
-本文对应 `course/v2/release-preparation` 分支；课程章节可能没有这里的全部功能。项目是 .NET MAUI H5 壳和教学示例，不保证直接满足生产或商店审核要求。
+本文对应 `course/v2/release-preparation` 分支；课程章节可能没有这里的全部功能。DensenDock 是 MAUI Hybrid Application Shell，作为 H5 页面容器和多业务模块统一入口，通过 Native / JavaScript Bridge 接入原生设备能力；Android PDA 可使用相机或键盘式扫码输入。项目仍是教学与开发示例，不保证直接满足生产或商店审核要求。
+
+## 应用版本与构建
+
+同一工程提供两个构建版本，功能相同，名称、标识和图标不同；商店版使用狐狸图标及启动图，课程版保留网页窗口标识：
+
+| `AppVariant` | 显示名称 | Android / Apple 应用标识 |
+| --- | --- | --- |
+| `Store`（默认） | DensenDock | `es.densen.densendock` |
+| `Course` | DensenDock Course | `es.densen.densendock.course` |
+
+```powershell
+dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android37.0 -c Release -p:AppVariant=Store
+dotnet build .\src\MauiH5Shell.App\MauiH5Shell.App.csproj -f net11.0-android37.0 -c Release -p:AppVariant=Course
+```
+
+构建中间文件及输出按版本分开；两版在 Android 和 Apple 上使用独立应用身份，可并存且数据相互独立。二者及旧的 `com.companyname.mauih5shell.app` 互不构成升级，原首页等数据不会自动迁移；保留旧版数据需自行迁移。应用标识正式发布后不宜更改。`AppVariant` 只接受 `Store` 或 `Course`；课程分支仍保留其各自的历史配置。
+
+Windows 当前为非打包应用，以上应用标识不能保证 Windows 版本并存；商店包身份和发布者仍为占位配置，须按 Microsoft Store 分配的信息设置。发布 Android AAB 或 Apple 应用还需对应身份、签名与各自商店记录；构建不等于签名上架。名称及标识是否可注册、是否涉及商标须在正式发布前核验。
 
 ## 功能与平台
 
 - 首页加载 HTTP、HTTPS 或应用有权读取的本地 `file:///` 页面；未设置首页时使用内置演示。地址保存在本机；不支持 `file://host/...`。本地资源、模块和文件权限受平台 WebView 限制。
 - 悬浮工具栏可展开、拖动并贴靠左右边缘，位置保存在本机；包含刷新、设置和扫码。设置菜单还提供返回、首页、切换本地演示、朗读、提醒及打印入口，具体能力取决于平台。
+- Android PDA 扫码支持相机及将扫码结果作为键盘输入的设备；不包含所有厂商的广播或专有 SDK 集成，需按型号自行扩展并验证。
 - 系列课程见[课程总序](blog/00-foreword.md)，项目结构为 MAUI 应用 `src/MauiH5Shell.App`、独立核心库 `src/MauiH5Shell.Core`、网页 SDK `web/shell-sdk`、演示 `web/demo`。
 
 | 网页能力（`getapis.features`） | Windows | Android | iOS | Mac Catalyst |
@@ -21,7 +40,7 @@
 
 **当前原生桥不限制网页来源**。已接桥 WebView 的任意来源主页面可请求设备能力和调整应用外观；HTTP 可被篡改，恶意页面或 XSS 可调用桥。只加载可信内容，优先使用 HTTPS；生产部署应根据实际威胁模型另行设计来源隔离与授权。桥检查主框架、活动页面和导航生命周期；朗读、扫码、提醒、打印另使用文档会话挑战，但这些机制不把不可信页面变成可信页面。打印及提醒须用户确认。不要把敏感业务数据、证书或签名密码放进网页或仓库。
 
-应用 ID 和签名目前仍是模板占位值。上架前需确定应用身份、审核材料、隐私政策、第三方依赖许可、权限及设备测试；商店是否接受由审核决定。Android 构建有重复原生库警告，发布包需进一步验证。TCP 小票打印不加密，避免直接暴露公网，使用可信网络或 VPN。
+上架前需核验应用名称及标识、配置签名和商店身份，并准备审核材料、隐私政策、第三方依赖许可、权限及设备测试；商店是否接受由审核决定。Android 构建有重复原生库警告，发布包需进一步验证。TCP 小票打印不加密，避免直接暴露公网，使用可信网络或 VPN。
 
 ## 接入方式
 

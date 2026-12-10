@@ -1,6 +1,6 @@
 # MauiH5Shell
 
-面向 H5 系统的 .NET MAUI 跨平台应用壳和配套课程。支持网页与本地首页、可拖动工具栏及网页调用设备信息、扫码、朗读、提醒、打印和原生外观设置；能力因平台而异。
+**DensenDock** 是面向多业务场景的 MAUI Hybrid Application Shell，提供 H5 页面容器与 Native / JavaScript Bridge，让网页调用扫码、设备信息、朗读、提醒、打印等原生设备能力。支持 Android PDA 的相机及键盘式扫码输入，可作为多个 H5 业务模块的统一入口；具体能力因平台和设备而异。
 
 请阅读[功能与网页对接指南](docs/integration-guide.md)：包含平台能力、SDK/API 示例、限制、安全与发布前注意事项。
 
@@ -45,7 +45,7 @@ node --test .\samples\demo-site\server.test.mjs
 `http://127.0.0.1:8080/demo/index.html`；按 Ctrl+C 停止。该服务器仅用于本机开发，
 不是生产服务；其他设备的 `127.0.0.1` 指向设备自身，无法通过它访问开发机。
 
-应用标识和签名配置目前为模板占位值，商店发布尚未提交。构建通过不等于上架通过。
+默认构建商店版 `DensenDock`（`es.densen.densendock`）；增加 `-p:AppVariant=Course` 构建课程版 `DensenDock Course`（`es.densen.densendock.course`）。两版的构建和安装身份说明见[对接指南](docs/integration-guide.md#应用版本与构建)。签名及 Windows 商店身份尚未配置，商店发布尚未提交。构建通过不等于上架通过。
 
 ## 许可证
 
