@@ -54,11 +54,11 @@ public partial class MainPage : ContentPage
                 break;
         }
 
-var savedUrl = Preferences.Default.Get(HomePreferenceKey, string.Empty);
-if (WebAddress.TryParsePage(savedUrl, out var savedAddress))
-{
-    homeUrl = savedAddress!.AbsoluteUri;
-}
+        var savedUrl = Preferences.Default.Get(HomePreferenceKey, string.Empty);
+        if (WebAddress.TryParsePage(savedUrl, out var savedAddress))
+        {
+            homeUrl = savedAddress!.AbsoluteUri;
+        }
         else if (!string.IsNullOrEmpty(savedUrl))
         {
             invalidSavedHome = true;

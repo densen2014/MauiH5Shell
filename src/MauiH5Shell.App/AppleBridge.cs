@@ -41,11 +41,11 @@ public partial class MainPage
         [Export("userContentController:didReceiveScriptMessage:replyHandler:")]
         public void DidReceiveScriptMessage(WKUserContentController controller, WKScriptMessage message, Action<NSObject, NSString> replyHandler)
         {
-var pageUrl = view.Url?.AbsoluteString;
-bool IsCurrent() => pageUrl is not null && !owner.showingDemo && owner.appleBridgeController == controller &&
-    string.Equals(view.Url?.AbsoluteString, pageUrl, StringComparison.Ordinal);
-if (!message.FrameInfo.MainFrame || message.WebView != view || !IsCurrent())
-{
+            var pageUrl = view.Url?.AbsoluteString;
+            bool IsCurrent() => pageUrl is not null && !owner.showingDemo && owner.appleBridgeController == controller &&
+                string.Equals(view.Url?.AbsoluteString, pageUrl, StringComparison.Ordinal);
+            if (!message.FrameInfo.MainFrame || message.WebView != view || !IsCurrent())
+            {
                 replyHandler(null!, new NSString("Inactive native request."));
                 return;
             }

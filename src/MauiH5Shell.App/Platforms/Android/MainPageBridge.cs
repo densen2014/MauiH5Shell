@@ -85,15 +85,15 @@ public partial class MainPage
                 return;
             }
 
-var pageUrl = view.Url;
-bool IsCurrent() => pageUrl is not null && string.Equals(view.Url, pageUrl, StringComparison.Ordinal) &&
-    (isDemo ? owner.showingDemo && owner.androidDemoBridgeView == view
-        : !owner.showingDemo && owner.androidBridgeView == view);
+            var pageUrl = view.Url;
+            bool IsCurrent() => pageUrl is not null && string.Equals(view.Url, pageUrl, StringComparison.Ordinal) &&
+                (isDemo ? owner.showingDemo && owner.androidDemoBridgeView == view
+                    : !owner.showingDemo && owner.androidBridgeView == view);
 
-if (!isMainFrame || !IsCurrent())
-{
-    return;
-}
+            if (!isMainFrame || !IsCurrent())
+            {
+                return;
+            }
 
             if (!NativeProtocol.TryParse(message.Data, MobileProtocols, out var request, out var error))
             {

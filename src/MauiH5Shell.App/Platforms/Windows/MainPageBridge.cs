@@ -111,8 +111,8 @@ public partial class MainPage
 
     private void OnBridgeNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
-bridgeNavigation.Complete(args.NavigationId, args.IsSuccess);
-if (demoNavigationInProgress == args.NavigationId)
+        bridgeNavigation.Complete(args.NavigationId, args.IsSuccess);
+        if (demoNavigationInProgress == args.NavigationId)
         {
             demoNavigationInProgress = null;
             foreach (var pending in pendingDemoCapabilities)
@@ -128,10 +128,10 @@ if (demoNavigationInProgress == args.NavigationId)
 
     private void OnBridgeMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-var canReceive = CanReceiveWindowsBridge(args.Source);
-var canQueueCapability = showingDemo && demoNavigationInProgress.HasValue &&
-    bridgeCore is not null && BridgeNavigationState.IsCurrentPage(args.Source, bridgeCore.Source);
-if (!canReceive && !canQueueCapability)
+        var canReceive = CanReceiveWindowsBridge(args.Source);
+        var canQueueCapability = showingDemo && demoNavigationInProgress.HasValue &&
+            bridgeCore is not null && BridgeNavigationState.IsCurrentPage(args.Source, bridgeCore.Source);
+        if (!canReceive && !canQueueCapability)
         {
             return;
         }

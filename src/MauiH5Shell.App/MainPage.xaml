@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-         x:Class="MauiH5Shell.App.MainPage"
-         Shell.NavBarIsVisible="False">
-<Grid RowDefinitions="Auto,*">
+             x:Class="MauiH5Shell.App.MainPage"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*">
         <Label x:Name="StatusLabel" Margin="12,4" IsVisible="False" />
         <WebView x:Name="Browser" Grid.Row="1" Navigating="OnNavigating" Navigated="OnNavigated" />
         <HybridWebView x:Name="HomeDemoBrowser" Grid.Row="1" HybridRoot="wwwroot"
