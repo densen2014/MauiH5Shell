@@ -101,10 +101,10 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol == "toolbar")
+            if (request!.Protocol is "toolbar" or "theme")
             {
                 var generation = owner.mobileGeneration;
-                _ = owner.HandleToolbarRequestAsync(request, replyProxy.PostMessage,
+                _ = owner.HandleAppearanceRequestAsync(request, replyProxy.PostMessage,
                     () => generation == owner.mobileGeneration && IsCurrent());
                 return;
             }

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
@@ -28,9 +28,11 @@
       <div><h1>MAUI H5 Shell</h1><p id="subtitle"></p></div>
       <button id="theme" type="button"></button>
     </header>
+    <p id="theme-status" role="status"></p>
     <nav id="cards" class="grid" aria-label="Demo pages"></nav>
   </main>
   <script type="module">
+    import { ShellClient } from "../shell-sdk/shell-sdk.mjs";
     const lang = navigator.language.toLowerCase();
     const labels = lang.startsWith("zh")
       ? ["设备能力演示", "切换深色模式", "切换浅色模式", "设备信息", "查询平台与支持的功能", "扫码", "相机和扫码枪输入", "语音", "朗读提示内容", "提醒", "创建本地提醒", "打印", "网络与蓝牙小票"]
@@ -54,16 +56,48 @@
       cards.append(link);
     }
     const button = document.getElementById("theme");
+    const themeStatus = document.getElementById("theme-status");
+    let themeClient = null;
+    let nativeTheme = false;
+    let themeQueue = Promise.resolve();
+    function syncNativeTheme(theme) {
+      const current = themeClient;
+      if (!current || !nativeTheme) return;
+      themeQueue = themeQueue.then(async () => {
+        if (themeClient !== current) return;
+        await current.call("theme", { parameters: { mode: theme } });
+        if (themeClient === current) themeStatus.textContent = "";
+      }).catch(error => {
+        if (themeClient === current) themeStatus.textContent = error.message;
+      });
+    }
+    async function initializeTheme() {
+      const current = new ShellClient();
+      themeClient = current;
+      nativeTheme = false;
+      try {
+        const capabilities = await current.call("getapis");
+        if (themeClient !== current) return;
+        nativeTheme = capabilities.features.includes("theme");
+        if (nativeTheme) syncNativeTheme(document.documentElement.dataset.theme);
+      } catch (error) {
+        if (themeClient === current && error.code !== "unavailable") themeStatus.textContent = error.message;
+      }
+    }
     function setTheme(theme) {
       document.documentElement.dataset.theme = theme;
       button.textContent = labels[theme === "dark" ? 2 : 1];
       button.setAttribute("aria-pressed", String(theme === "dark"));
       try { localStorage.setItem("mauih5shell-theme", theme); } catch { /* Storage may be disabled. */ }
+      syncNativeTheme(theme);
     }
     let savedTheme;
     try { savedTheme = localStorage.getItem("mauih5shell-theme"); } catch { /* Storage may be disabled. */ }
     setTheme(savedTheme === "dark" ? "dark" : "light");
     button.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+    window.addEventListener("pagehide", () => { themeClient?.dispose(); themeClient = null; nativeTheme = false; });
+    window.addEventListener("pageshow", event => { if (event.persisted) initializeTheme(); });
+    initializeTheme();
   </script>
 </body>
 </html>

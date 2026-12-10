@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { ShellClient } from "./shell-sdk.mjs";
 
 class FakeChannel {
@@ -29,6 +30,44 @@ test("demo index links every demo page and pages share the theme", async () => {
       assert.ok(html.includes("../shell-sdk/shell-sdk.mjs"), `${page} missing SDK`);
     }
   }
+});
+
+test("demo theme syncs native theme and reconnects after page restoration", async () => {
+  const html = await readFile(new URL("../demo/index.html", import.meta.url), "utf8");
+  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace('import { ShellClient } from "../shell-sdk/shell-sdk.mjs";', "");
+  const elements = new Map();
+  const element = () => ({ textContent: "", dataset: {}, addEventListener(name, handler) { this[name] = handler; },
+    setAttribute() {}, append() {} });
+  const root = element();
+  const events = {};
+  const calls = [];
+  const clients = [];
+  class Client {
+    constructor() { clients.push(this); }
+    async call(protocol, options) {
+      calls.push([protocol, options?.parameters?.mode]);
+      return protocol === "getapis" ? { features: ["theme"] } : "ok";
+    }
+    dispose() { this.disposed = true; }
+  }
+  runInNewContext(script, {
+    ShellClient: Client, navigator: { language: "en" },
+    document: { documentElement: root, getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }, createElement: element },
+    localStorage: { getItem() { return "dark"; }, setItem() {} },
+    window: { addEventListener(name, handler) { events[name] = handler; } }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [["getapis", undefined], ["theme", "dark"]]);
+  elements.get("theme").click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(root.dataset.theme, "light");
+  assert.deepEqual(calls[2], ["theme", "light"]);
+  events.pagehide();
+  assert.equal(clients[0].disposed, true);
+  events.pageshow({ persisted: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.slice(3), [["getapis", undefined], ["theme", "light"]]);
 });
 
 test("packaged demo entry navigates to the demo directory before resolving links", async () => {
@@ -117,6 +156,20 @@ test("dispatches the neutral native result event", async () => {
     if (previousCustomEvent === undefined) delete globalThis.CustomEvent;
     else globalThis.CustomEvent = previousCustomEvent;
   }
+});
+
+test("sends theme commands and reports native validation errors", async () => {
+  const channel = new FakeChannel();
+  let id = 0;
+  const client = new ShellClient({ channel, createId: () => String(++id) });
+  const dark = client.call("theme", { parameters: { mode: "dark" } });
+  assert.equal(channel.messages[0], "theme://?mode=dark&requestId=1");
+  channel.respond({ protocol: "theme", requestId: "1", ok: true, data: "ok", error: null });
+  assert.equal(await dark, "ok");
+  const invalid = client.call("theme", { parameters: { mode: "invalid" } });
+  channel.respond({ protocol: "theme", requestId: "2", ok: false, data: null, error: "Invalid theme request." });
+  await assert.rejects(invalid, error => error.code === "native_error" && error.message === "Invalid theme request.");
+  client.dispose();
 });
 
 test("transmits a structured receipt without converting it to raw printer commands", async () => {

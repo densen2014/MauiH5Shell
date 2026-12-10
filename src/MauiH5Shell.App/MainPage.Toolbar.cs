@@ -7,6 +7,7 @@ public partial class MainPage
     private const string ToolbarRightKey = "FloatingToolbar.Right";
     private const string ToolbarYKey = "FloatingToolbar.Y";
     private ToolbarAppearance toolbarAppearance = ToolbarAppearance.Default;
+    private bool customToolbarColors;
     private bool toolbarRight;
     private double toolbarY;
     private double dragStartX;
@@ -27,12 +28,16 @@ public partial class MainPage
     private void ApplyToolbarAppearance(ToolbarAppearance appearance)
     {
         toolbarAppearance = appearance;
-        FloatingToolbar.BackgroundColor = Color.FromArgb(appearance.Background);
-        ToolbarHandle.TextColor = Color.FromArgb(appearance.Foreground);
+        var light = !customToolbarColors && Application.Current?.RequestedTheme == AppTheme.Light;
+        var background = light ? "#E8EEF5" : appearance.Background;
+        var foreground = light ? "#102A43" : appearance.Foreground;
+        FloatingToolbar.BackgroundColor = Color.FromArgb(background);
+        FloatingToolbar.Stroke = Color.FromArgb(light ? "#8B9DB2" : "#FFFFFF");
+        ToolbarHandle.TextColor = Color.FromArgb(foreground);
         foreach (var button in new[] { RefreshButton, SettingsButton, ScanButton })
         {
-            button.BackgroundColor = Color.FromArgb(appearance.Background);
-            button.TextColor = Color.FromArgb(appearance.Foreground);
+            button.BackgroundColor = Color.FromArgb(background);
+            button.TextColor = Color.FromArgb(foreground);
             button.WidthRequest = appearance.ButtonWidth;
             button.HeightRequest = appearance.ButtonHeight;
         }
@@ -43,7 +48,7 @@ public partial class MainPage
         }
     }
 
-    private async Task HandleToolbarRequestAsync(NativeRequest request, Action<string> reply, Func<bool> isCurrent)
+    private async Task HandleAppearanceRequestAsync(NativeRequest request, Action<string> reply, Func<bool> isCurrent)
     {
         try
         {
@@ -54,12 +59,31 @@ public partial class MainPage
                 {
                     result = new NativeResult(request.Protocol, request.RequestId, false, null, "Document changed.");
                 }
+                else if (request.Protocol == "theme")
+                {
+                    if (!ThemeRequest.TryParse(request, out var mode) || Application.Current is not { } application)
+                    {
+                        result = new NativeResult(request.Protocol, request.RequestId, false, null, "Invalid theme request or application unavailable.");
+                    }
+                    else
+                    {
+                        application.UserAppTheme = mode switch
+                        {
+                            ThemeMode.Light => AppTheme.Light,
+                            ThemeMode.Dark => AppTheme.Dark,
+                            _ => AppTheme.Unspecified
+                        };
+                        ApplyToolbarAppearance(toolbarAppearance);
+                        result = new NativeResult(request.Protocol, request.RequestId, true, "ok", null);
+                    }
+                }
                 else if (!ToolbarAppearance.TryParse(request, out var appearance))
                 {
                     result = new NativeResult(request.Protocol, request.RequestId, false, null, "Invalid toolbar appearance.");
                 }
                 else
                 {
+                    customToolbarColors = request.Parameters.ContainsKey("background") || request.Parameters.ContainsKey("foreground");
                     ApplyToolbarAppearance(appearance);
                     result = new NativeResult(request.Protocol, request.RequestId, true, "ok", null);
                 }
@@ -69,9 +93,11 @@ public partial class MainPage
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
-            await MainThread.InvokeOnMainThreadAsync(() => ShowStatus(Text("无法应用或返回工具栏设置。", "No se pudo aplicar o devolver la configuración de la barra.", "Could not apply or return the toolbar settings.")));
+            await MainThread.InvokeOnMainThreadAsync(() => ShowStatus(Text("无法应用或返回外观设置。", "No se pudo aplicar o devolver la configuración de apariencia.", "Could not apply or return the appearance settings.")));
         }
     }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => ApplyToolbarAppearance(toolbarAppearance);
 
     private void OnToolbarSizeChanged(object? sender, EventArgs e)
     {

@@ -14,8 +14,8 @@ public partial class MainPage
     private CoreWebView2? bridgeCore;
     private readonly BridgeNavigationState bridgeNavigation = new();
     private readonly BridgeChallengeStore bridgeChallenges = new();
-    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "structuredprint", "toolbar" };
-    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack", "toolbar" };
+    private static readonly IReadOnlySet<string> WindowsFeatures = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "structuredprint", "toolbar", "theme" };
+    private static readonly IReadOnlySet<string> WindowsProtocols = new HashSet<string>(StringComparer.Ordinal) { "getapis", "deviceinfo", "tts", "scan", "print", "bridgeack", "toolbar", "theme" };
     private long bridgeGeneration;
     private ulong? demoNavigationInProgress;
     private readonly List<(NativeRequest Request, string Source)> pendingDemoCapabilities = [];
@@ -172,10 +172,10 @@ public partial class MainPage
             return;
         }
 
-        if (request!.Protocol == "toolbar")
+        if (request!.Protocol is "toolbar" or "theme")
         {
             var generation = bridgeGeneration;
-            _ = HandleToolbarRequestAsync(request, sender.PostWebMessageAsJson,
+            _ = HandleAppearanceRequestAsync(request, sender.PostWebMessageAsJson,
                 () => bridgeGeneration == generation && CanReceiveWindowsBridge(args.Source));
             return;
         }

@@ -57,10 +57,10 @@ public partial class MainPage
                 return;
             }
 
-            if (request!.Protocol == "toolbar")
+            if (request!.Protocol is "toolbar" or "theme")
             {
                 var generation = owner.mobileGeneration;
-                _ = owner.HandleToolbarRequestAsync(request,
+                _ = owner.HandleAppearanceRequestAsync(request,
                     json => replyHandler(new NSString(json), null!),
                     () => generation == owner.mobileGeneration && IsCurrent());
                 return;

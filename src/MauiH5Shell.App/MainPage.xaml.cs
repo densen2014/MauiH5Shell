@@ -478,6 +478,11 @@ public partial class MainPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } application)
+        {
+            application.RequestedThemeChanged += OnRequestedThemeChanged;
+        }
+        ApplyToolbarAppearance(toolbarAppearance);
         CollapseToolbar();
     }
 
@@ -579,6 +584,10 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (Application.Current is { } application)
+        {
+            application.RequestedThemeChanged -= OnRequestedThemeChanged;
+        }
         toolbarTimer?.Cancel();
         speechCancellation?.Cancel();
 #if WINDOWS
