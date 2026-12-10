@@ -12,6 +12,8 @@ internal enum NetworkPrintOutcome
 
 public partial class NetworkPrinterPage : ContentPage
 {
+    private const string PrinterAddressPreferenceKey = "network_printer_address";
+    private const string PrinterPortPreferenceKey = "network_printer_port";
     private static readonly TcpReceiptPrinter Printer = new();
     private readonly string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
     private readonly TaskCompletionSource<NetworkPrintOutcome> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -27,6 +29,10 @@ public partial class NetworkPrinterPage : ContentPage
     public NetworkPrinterPage(string? receipt = null, Func<bool>? maySubmit = null, byte[]? structuredBytes = null)
     {
         InitializeComponent();
+        AddressEntry.Text = Preferences.Default.Get(PrinterAddressPreferenceKey, string.Empty);
+        PortEntry.Text = Preferences.Default.Get(PrinterPortPreferenceKey, "9100");
+        AddressEntry.TextChanged += OnPrinterAddressChanged;
+        PortEntry.TextChanged += OnPrinterPortChanged;
         this.maySubmit = maySubmit;
         this.structuredBytes = structuredBytes;
         if (receipt is not null)
@@ -49,6 +55,30 @@ public partial class NetworkPrinterPage : ContentPage
         StatusLabel.Text = Text("此平台暂不支持网络打印。", "La impresión de red no está disponible en esta plataforma.", "Network printing is not available on this platform.");
         StatusLabel.IsVisible = true;
 #endif
+    }
+
+    private void OnPrinterAddressChanged(object? sender, TextChangedEventArgs e)
+    {
+        SavePrinterPreference(PrinterAddressPreferenceKey, e.NewTextValue);
+    }
+
+    private void OnPrinterPortChanged(object? sender, TextChangedEventArgs e)
+    {
+        SavePrinterPreference(PrinterPortPreferenceKey, e.NewTextValue);
+    }
+
+    private void SavePrinterPreference(string key, string? value)
+    {
+        try
+        {
+            Preferences.Default.Set(key, value ?? string.Empty);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            StatusLabel.Text = Text("无法保存打印机配置。", "No se pudo guardar la configuración de la impresora.", "Could not save printer settings.");
+            StatusLabel.IsVisible = true;
+        }
     }
 
     private async void OnPrintClicked(object? sender, EventArgs e)
