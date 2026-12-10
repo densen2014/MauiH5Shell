@@ -10,7 +10,7 @@
 
 ## 1. 首页地址不是随便一段字符串
 
-在核心项目中增加 `WebAddress.TryParseWeb`。它要求绝对 HTTP 或 HTTPS 地址、非空主机，且不允许在 URL 中包含用户名或密码。地址无效时，设置页面明确提示，不保存、不导航。
+在核心项目中增加 `WebAddress.TryParseWeb`，用于验证无用户名和密码的 HTTP 或 HTTPS 地址。页面首页和导航使用 `TryParsePage`，另外接受本地 `file:///` 地址；无效地址不会保存或导航。
 
 ```csharp
 public static bool TryParseWeb(string? value, out Uri? address)
@@ -32,7 +32,7 @@ public static bool TryParseWeb(string? value, out Uri? address)
 调用方在输入无效时保留当前设置：
 
 ```csharp
-if (!WebAddress.TryParseWeb(value, out var address))
+if (!WebAddress.TryParsePage(value, out var address))
 {
     // 显示输入错误，不改变当前首页
     return;
@@ -43,7 +43,7 @@ if (!WebAddress.TryParseWeb(value, out var address))
 
 ## 2. 保存首页
 
-点击设置，输入 HTTP 或 HTTPS 首页并保存。应用通过 MAUI Preferences 保存地址，重新启动时读取；用户取消或输入错误时保留原设置。
+点击设置，输入 HTTP、HTTPS 或本地 `file:///` 首页并保存。应用通过 MAUI Preferences 保存地址，重新启动时读取；用户取消或输入错误时保留原设置。本地文件需要应用具有读取权限。
 
 如果保存值不符合当前校验规则，应用使用默认首页并提示用户。生产环境中仍应考虑配置迁移、存储异常和企业管理策略。
 
@@ -54,7 +54,7 @@ private async void OnSettingsClicked(object? sender, EventArgs e)
 {
     var value = await DisplayPromptAsync(
         Text("首页地址", "Dirección de inicio", "Home address"),
-        Text("请输入 HTTP 或 HTTPS 地址", "Introduzca una dirección HTTP o HTTPS", "Enter an HTTP or HTTPS address"),
+        Text("请输入 HTTP、HTTPS 或 file:/// 地址", "Introduzca una dirección HTTP, HTTPS o file:///", "Enter an HTTP, HTTPS or file:/// address"),
         Text("保存", "Guardar", "Save"),
         Text("取消", "Cancelar", "Cancel"),
         initialValue: homeUrl,
@@ -64,11 +64,11 @@ private async void OnSettingsClicked(object? sender, EventArgs e)
         return;
     }
 
-    if (!WebAddress.TryParseWeb(value, out var address))
+    if (!WebAddress.TryParsePage(value, out var address))
     {
         await DisplayAlertAsync(
             Text("地址无效", "Dirección no válida", "Invalid address"),
-            Text("请输入不含用户名和密码的 HTTP 或 HTTPS 地址。", "Introduzca una dirección HTTP o HTTPS sin credenciales.", "Enter an HTTP or HTTPS address without credentials."),
+            Text("请输入不含用户名和密码的 HTTP、HTTPS 或本地 file:/// 地址。", "Introduzca una dirección HTTP, HTTPS o file:/// local sin credenciales.", "Enter an HTTP, HTTPS or local file:/// address without credentials."),
             "OK");
         return;
     }
@@ -91,7 +91,7 @@ private async void OnSettingsClicked(object? sender, EventArgs e)
 
 ## 3. 拦截不支持的导航
 
-WebView 的 `Navigating` 事件检查目标 URL：不是有效 HTTP 或 HTTPS 地址时取消导航并显示提示。不绕过 TLS 证书验证，也不将其他协议交给外部应用。
+WebView 的 `Navigating` 事件允许 HTTP、HTTPS 和本地 `file:///` 地址，其他协议会被取消并显示提示。不绕过 TLS 证书验证，也不将其他协议交给外部应用。
 
 这只是页面导航的基础限制，**不是完整的网页来源隔离机制**。iframe、重定向及各平台回调行为需要分别验证；下一篇设计原生桥接时不能仅凭本事件判断请求是否可信。
 
@@ -100,10 +100,10 @@ WebView 的 `Navigating` 事件检查目标 URL：不是有效 HTTP 或 HTTPS �
 ```csharp
 private void OnNavigating(object? sender, WebNavigatingEventArgs e)
 {
-    if (!WebAddress.TryParseWeb(e.Url, out _))
+    if (!WebAddress.TryParsePage(e.Url, out _))
     {
         e.Cancel = true;
-        ShowStatus(Text("仅允许打开 HTTP 或 HTTPS 页面。", "Solo se permiten páginas HTTP o HTTPS.", "Only HTTP or HTTPS pages can be opened."));
+        ShowStatus(Text("页面地址无效。", "La dirección de la página no es válida.", "Invalid page address."));
         return;
     }
 

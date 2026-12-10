@@ -1,4 +1,4 @@
-using MauiH5Shell.Core.Navigation;
+﻿using MauiH5Shell.Core.Navigation;
 
 namespace MauiH5Shell.Core.Tests;
 
@@ -20,6 +20,29 @@ public class WebAddressTests
     public void RejectsUnsupportedWebAddresses(string value)
     {
         Assert.False(WebAddress.TryParseWeb(value, out _));
+    }
+
+    [Theory]
+    [InlineData("file:///android_asset/index.html")]
+    [InlineData("file:///storage/emulated/0/Download/index.html")]
+    [InlineData("https://example.com/")]
+    [InlineData("http://example.com/")]
+    public void AcceptsPageAddresses(string value)
+    {
+        Assert.True(WebAddress.TryParsePage(value, out var address));
+        Assert.NotNull(address);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("file://example.com/share/index.html")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://user:pass@example.com/")]
+    public void RejectsUnsupportedPageAddresses(string? value)
+    {
+        Assert.False(WebAddress.TryParsePage(value, out var address));
+        Assert.Null(address);
     }
 
     [Theory]

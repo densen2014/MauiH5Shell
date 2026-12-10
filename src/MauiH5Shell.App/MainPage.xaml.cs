@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using MauiH5Shell.Core.Navigation;
 
 namespace MauiH5Shell.App;
@@ -39,7 +39,7 @@ public partial class MainPage : ContentPage
         }
 
         var savedUrl = Preferences.Default.Get(HomePreferenceKey, DefaultHomeUrl);
-        if (WebAddress.TryParseWeb(savedUrl, out var savedAddress))
+        if (WebAddress.TryParsePage(savedUrl, out var savedAddress))
         {
             homeUrl = savedAddress!.AbsoluteUri;
         }
@@ -72,7 +72,7 @@ public partial class MainPage : ContentPage
     {
         var value = await DisplayPromptAsync(
             Text("首页地址", "Dirección de inicio", "Home address"),
-            Text("请输入 HTTP 或 HTTPS 地址", "Introduzca una dirección HTTP o HTTPS", "Enter an HTTP or HTTPS address"),
+            Text("请输入 HTTP、HTTPS 或 file:/// 地址", "Introduzca una dirección HTTP, HTTPS o file:///", "Enter an HTTP, HTTPS or file:/// address"),
             Text("保存", "Guardar", "Save"),
             Text("取消", "Cancelar", "Cancel"),
             initialValue: homeUrl,
@@ -82,11 +82,11 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        if (!WebAddress.TryParseWeb(value, out var address))
+        if (!WebAddress.TryParsePage(value, out var address))
         {
             await DisplayAlertAsync(
                 Text("地址无效", "Dirección no válida", "Invalid address"),
-                Text("请输入不含用户名和密码的 HTTP 或 HTTPS 地址。", "Introduzca una dirección HTTP o HTTPS sin credenciales.", "Enter an HTTP or HTTPS address without credentials."),
+                Text("请输入不含用户名和密码的 HTTP、HTTPS 或本地 file:/// 地址。", "Introduzca una dirección HTTP, HTTPS o file:/// local sin credenciales.", "Enter an HTTP, HTTPS or local file:/// address without credentials."),
                 "OK");
             return;
         }
@@ -107,10 +107,10 @@ public partial class MainPage : ContentPage
 
     private void OnNavigating(object? sender, WebNavigatingEventArgs e)
     {
-        if (!WebAddress.TryParseWeb(e.Url, out _))
+        if (!WebAddress.TryParsePage(e.Url, out _))
         {
             e.Cancel = true;
-            ShowStatus(Text("仅允许打开 HTTP 或 HTTPS 页面。", "Solo se permiten páginas HTTP o HTTPS.", "Only HTTP or HTTPS pages can be opened."));
+            ShowStatus(Text("页面地址无效。", "La dirección de la página no es válida.", "Invalid page address."));
             return;
         }
 
